@@ -6,10 +6,7 @@ import {
   ZoomOut,
   RotateCw,
   Move,
-  Sparkles,
   RefreshCw,
-  GripVertical,
-  Check,
   Image as ImageIcon,
 } from 'lucide-react';
 
@@ -47,10 +44,10 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const [isDraggingPan, setIsDraggingPan] = useState(false);
+  const draggingSlotIndexRef = useRef<number>(activeSlotIndex);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [previewScale, setPreviewScale] = useState<number>(0.42);
-  const [canvasViewMode, setCanvasViewMode] = useState<'fit' | 'large' | 'xlarge'>('large');
-  const [hoveredSlotIndex, setHoveredSlotIndex] = useState<number | null>(null);
+  const [canvasViewMode, setCanvasViewMode] = useState<'fit' | 'large' | 'xlarge'>('fit');
   const [dragOverSlotIndex, setDragOverSlotIndex] = useState<number | null>(null);
 
   // Active slot transform
@@ -72,15 +69,15 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
     const updateScale = () => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const availW = rect.width - 40;
-      const availH = rect.height - 110;
+      const availW = Math.max(200, rect.width - 110);
+      const availH = Math.max(240, rect.height - 165);
       const scaleW = availW / CANVAS_WIDTH;
       const scaleH = availH / CANVAS_HEIGHT;
       const calculated = Math.min(scaleW, scaleH);
 
-      const multiplier = canvasViewMode === 'xlarge' ? 1.4 : canvasViewMode === 'large' ? 1.15 : 0.95;
+      const multiplier = canvasViewMode === 'xlarge' ? 1.45 : canvasViewMode === 'large' ? 1.2 : 1.0;
       const targetScale = calculated * multiplier;
-      setPreviewScale(Math.max(0.2, Math.min(0.8, targetScale)));
+      setPreviewScale(Math.max(0.18, Math.min(0.85, targetScale)));
     };
 
     updateScale();
@@ -90,6 +87,7 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
 
   // Mouse pan handlers for the selected slot
   const handleSlotMouseDown = (e: React.MouseEvent, slotIndex: number) => {
+    draggingSlotIndexRef.current = slotIndex;
     onSelectSlot(slotIndex);
     setIsDraggingPan(true);
     setDragStart({ x: e.clientX, y: e.clientY });
@@ -101,7 +99,8 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
     const dy = e.clientY - dragStart.y;
 
     const speed = 0.15 / previewScale;
-    onUpdateSlotTransform(activeSlotIndex, (prev) => ({
+    const targetSlot = draggingSlotIndexRef.current;
+    onUpdateSlotTransform(targetSlot, (prev) => ({
       ...prev,
       panX: Math.max(-100, Math.min(100, prev.panX + dx * speed)),
       panY: Math.max(-100, Math.min(100, prev.panY + dy * speed)),
@@ -164,8 +163,9 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
     }
 
     // 2. Check if user dropped direct image files from OS onto this cell
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      onFileDroppedOnSlot(slotIndex, e.dataTransfer.files[0]);
+    const droppedFile = e.dataTransfer.files?.[0];
+    if (droppedFile && droppedFile.type.startsWith('image/')) {
+      onFileDroppedOnSlot(slotIndex, droppedFile);
       onSelectSlot(slotIndex);
     }
   };
@@ -174,7 +174,7 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
     <div
       ref={containerRef}
       id="preview-viewport-container"
-      className="flex-1 p-3 lg:p-4 flex flex-col items-center justify-center relative overflow-hidden select-none min-h-[420px]"
+      className="flex-1 p-3 lg:p-4 flex flex-col items-center justify-center relative overflow-hidden select-none min-h-0"
       onMouseUp={handleMouseUp}
       onMouseLeave={handleMouseUp}
       onMouseMove={handleMouseMove}
@@ -239,10 +239,11 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
         </div>
 
         {/* Center 4x6 Paper Canvas Frame (Scrollable if preview is extra large) */}
-        <div className="relative my-auto flex items-center justify-center py-2 sm:py-4 max-w-full max-h-full overflow-auto custom-scrollbar p-2">
+        <div className="w-full flex-1 min-h-0 flex items-center justify-center overflow-auto custom-scrollbar px-8 py-6">
+          <div className="relative inline-flex items-center justify-center shrink-0">
           {/* Top Dimension Marker */}
           <div
-            className="absolute -top-4 flex items-center justify-between text-[10px] text-slate-500 font-mono font-medium pointer-events-none"
+            className="absolute -top-5 left-0 flex items-center justify-between text-[10px] text-slate-500 font-mono font-medium pointer-events-none"
             style={{ width: `${CANVAS_WIDTH * previewScale}px` }}
           >
             <span className="border-l border-slate-400 pl-0.5">0 mm</span>
@@ -254,7 +255,7 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
 
           {/* Left Dimension Marker */}
           <div
-            className="absolute -left-6 flex flex-col items-center justify-between text-[10px] text-slate-500 font-mono font-medium pointer-events-none"
+            className="absolute -left-6 top-0 flex flex-col items-center justify-between text-[10px] text-slate-500 font-mono font-medium pointer-events-none"
             style={{ height: `${CANVAS_HEIGHT * previewScale}px` }}
           >
             <span className="border-t border-slate-400">0</span>
@@ -295,8 +296,6 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
                   onDragOver={(e) => handleCellDragOver(e, idx)}
                   onDragLeave={() => handleCellDragLeave(idx)}
                   onDrop={(e) => handleCellDrop(e, idx)}
-                  onMouseEnter={() => setHoveredSlotIndex(idx)}
-                  onMouseLeave={() => setHoveredSlotIndex(null)}
                   title={`Slot #${idx + 1}: ${resolved.photoName || 'Empty'} — Drag photo from tray here or drag inside to position`}
                   className={`absolute transition-all ${
                     isDragOver
@@ -350,6 +349,7 @@ export const PhotoCanvasPreview: React.FC<PhotoCanvasPreviewProps> = ({
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
 

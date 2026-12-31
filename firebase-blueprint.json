@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry of authorized Photo 4x6 Print administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "User profile and subscription license record (PII protected).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["free", "active", "expired", "suspended"]
+        },
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "licenseKey": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "subscriptionStatus",
+        "planId",
+        "planName",
+        "expiresAt",
+        "licenseKey",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Subscription plan catalog configured by Admin.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "priceInr": {
+          "type": "number"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "maxDailyPrints": {
+          "type": "number"
+        },
+        "adsFree": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "features": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "priceInr",
+        "durationDays",
+        "maxDailyPrints",
+        "adsFree",
+        "active",
+        "features",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "User upgrade or renewal payment request awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "planId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "paymentRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "verificationCode": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^P4X6-[A-Z0-9]{6}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "userName",
+        "planId",
+        "planName",
+        "amountInr",
+        "paymentRef",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppPublicConfig": {
+      "title": "AppPublicConfig",
+      "description": "Publicly readable payment display, announcement, and ad config controlled by Admin.",
+      "type": "object",
+      "properties": {
+        "upiId": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "upiPayeeName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "supportWhatsApp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "adsEnabled": {
+          "type": "boolean"
+        },
+        "adsensePublisherId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adsenseBottomSlotId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adsenseSidebarSlotId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adsterraScriptHost": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "adsterraBottomKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "adsterraSidebarKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "adsterraBottomWidth": {
+          "type": "integer"
+        },
+        "adsterraBottomHeight": {
+          "type": "integer"
+        },
+        "adsterraSidebarWidth": {
+          "type": "integer"
+        },
+        "adsterraSidebarHeight": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "upiId",
+        "upiPayeeName",
+        "supportWhatsApp",
+        "announcement",
+        "adsEnabled",
+        "adsensePublisherId",
+        "adsenseBottomSlotId",
+        "adsenseSidebarSlotId",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UID documents."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account and subscription status records."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Subscription plans available for purchase."
+    },
+    "/subscriptionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "User payment/upgrade requests awaiting admin approval."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppPublicConfig" },
+      "description": "Global application settings managed by admin."
+    }
+  }
+}

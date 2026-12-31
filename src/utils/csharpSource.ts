@@ -1397,70 +1397,58 @@ namespace Photo4x6
             var list = new List<Rectangle>();
             switch (layoutIndex)
             {
-                case 0: // 1 Photo
-                    list.Add(new Rectangle(30, 30, 1140, 1740));
+                case 0: // 1 Photo (full 4x6 with tight 16px margin)
+                    list.Add(new Rectangle(16, 16, 1168, 1768));
                     break;
 
-                case 1: // Wallet (2) - 2 photos on 1 single 4x6 paper
-                    list.Add(new Rectangle(50, 50, 1100, 825));
-                    list.Add(new Rectangle(50, 925, 1100, 825));
+                case 1: // Wallet (2) - 2 exact equal halves with tight 16px gap
+                    list.Add(new Rectangle(16, 16, 1168, 876));
+                    list.Add(new Rectangle(16, 908, 1168, 876));
                     break;
 
-                case 2: // 2 Photo
-                    list.Add(new Rectangle(60, 60, 1080, 810));
-                    list.Add(new Rectangle(60, 930, 1080, 810));
+                case 2: // 2 Photo - 2 exact equal halves with tight 16px gap
+                    list.Add(new Rectangle(16, 16, 1168, 876));
+                    list.Add(new Rectangle(16, 908, 1168, 876));
                     break;
 
-                case 3: // 4 Photo (2x2)
-                    list.Add(new Rectangle(40, 40, 540, 840));
-                    list.Add(new Rectangle(620, 40, 540, 840));
+                case 3: // 4 Photo (2x2) - exact equal quarters with tight 16px gap
+                    list.Add(new Rectangle(16, 16, 576, 876));
+                    list.Add(new Rectangle(608, 16, 576, 876));
+                    list.Add(new Rectangle(16, 908, 576, 876));
+                    list.Add(new Rectangle(608, 908, 576, 876));
                     break;
 
-                case 4: // 8 Photo (2x4)
-                    list.Add(new Rectangle(40, 40, 545, 407));
-                    list.Add(new Rectangle(615, 40, 545, 407));
-                    list.Add(new Rectangle(40, 477, 545, 407));
-                    list.Add(new Rectangle(615, 477, 545, 407));
-                    list.Add(new Rectangle(40, 914, 545, 407));
-                    list.Add(new Rectangle(615, 914, 545, 407));
-                    list.Add(new Rectangle(40, 1351, 545, 407));
-                    list.Add(new Rectangle(615, 1351, 545, 407));
+                case 4: // 8 Photo (2x4) - exact equal 576x430 with tight 16px gap
+                    for (int r = 0; r < 4; r++)
+                        for (int c = 0; c < 2; c++)
+                            list.Add(new Rectangle(16 + c * (576 + 16), 16 + r * (430 + 16), 576, 430));
                     break;
 
-                case 5: // 16 Photo (4x4)
-                    int cols = 4, rows = 4;
-                    int mX = 40, mY = 40, gX = 20, gY = 25;
-                    int cW = (1200 - 2 * mX - (cols - 1) * gX) / cols;
-                    int cH = (1800 - 2 * mY - (rows - 1) * gY) / rows;
-                    for (int r = 0; r < rows; r++)
-                        for (int c = 0; c < cols; c++)
-                            list.Add(new Rectangle(mX + c * (cW + gX), mY + r * (cH + gY), cW, cH));
+                case 5: // 16 Photo (4x4) - exact equal 280x430 with tight 16px gap
+                    for (int r = 0; r < 4; r++)
+                        for (int c = 0; c < 4; c++)
+                            list.Add(new Rectangle(16 + c * (280 + 16), 16 + r * (430 + 16), 280, 430));
                     break;
 
-                case 6: // 35 x 45 mm ID (6) - Physical: 35mm x 45mm @ 300DPI = 413 x 531 px
-                    list.Add(new Rectangle(110, 51, 413, 531));
-                    list.Add(new Rectangle(677, 51, 413, 531));
-                    list.Add(new Rectangle(110, 634, 413, 531));
-                    list.Add(new Rectangle(677, 634, 413, 531));
-                    list.Add(new Rectangle(110, 1217, 413, 531));
-                    list.Add(new Rectangle(677, 1217, 413, 531));
+                case 6: // 35 x 45 mm ID (6) - Physical: 413 x 531 px, symmetric margins & 24px gap
+                    list.Add(new Rectangle(175, 80, 413, 531));
+                    list.Add(new Rectangle(612, 80, 413, 531));
+                    list.Add(new Rectangle(175, 635, 413, 531));
+                    list.Add(new Rectangle(612, 635, 413, 531));
+                    list.Add(new Rectangle(175, 1190, 413, 531));
+                    list.Add(new Rectangle(612, 1190, 413, 531));
                     break;
 
-                case 7: // 25 x 36 mm ID (8) - Physical: 25mm x 36mm @ 300DPI = 295 x 425 px
-                    list.Add(new Rectangle(215, 30, 295, 425));
-                    list.Add(new Rectangle(690, 30, 295, 425));
-                    list.Add(new Rectangle(215, 470, 295, 425));
-                    list.Add(new Rectangle(690, 470, 295, 425));
-                    list.Add(new Rectangle(215, 910, 295, 425));
-                    list.Add(new Rectangle(690, 910, 295, 425));
-                    list.Add(new Rectangle(215, 1350, 295, 425));
-                    list.Add(new Rectangle(690, 1350, 295, 425));
+                case 7: // 25 x 36 mm ID (8) - Physical: 295 x 425 px, symmetric 26px top/bottom & 16px/24px gap
+                    list.Add(new Rectangle(293, 26, 295, 425));
+                    list.Add(new Rectangle(612, 26, 295, 425));
+                    list.Add(new Rectangle(293, 467, 295, 425));
+                    list.Add(new Rectangle(612, 467, 295, 425));
+                    list.Add(new Rectangle(293, 908, 295, 425));
+                    list.Add(new Rectangle(612, 908, 295, 425));
+                    list.Add(new Rectangle(293, 1349, 295, 425));
+                    list.Add(new Rectangle(612, 1349, 295, 425));
                     break;
-            }
-            if (layoutIndex == 3 && list.Count == 2)
-            {
-                list.Add(new Rectangle(40, 920, 540, 840));
-                list.Add(new Rectangle(620, 920, 540, 840));
             }
             return list;
         }
@@ -1581,7 +1569,7 @@ namespace Photo4x6
             using (Pen pen = new Pen(Color.FromArgb(140, 150, 160), 1))
             {
                 pen.DashStyle = DashStyle.Dash;
-                int tick = 25;
+                int tick = 10;
 
                 foreach (var c in cells)
                 {
@@ -1613,7 +1601,8 @@ namespace Photo4x6
             {
                 pd.AllowSomePages = false;
                 pd.UseEXDialog = true;
-                pd.PrinterSettings.Copies = (short)numQuantity.Value;
+                // Keep driver Copies at 1 because HasMorePages prints the exact requested sheet count
+                pd.PrinterSettings.Copies = 1;
 
                 PrintDocument doc = new PrintDocument();
                 doc.DocumentName = string.Format("Photo 4x6 Print ({0}) - @unfiltered.vijudo", cmbLayout.Text);

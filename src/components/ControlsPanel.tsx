@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
-import { LayoutConfig, LayoutId, PrintSettings, LoadedPhoto, CellSlot } from '../types';
+import { LayoutId, PrintSettings, LoadedPhoto, CellSlot, AdConfig } from '../types';
 import { LAYOUTS } from '../utils/layoutEngine';
 import { MultiPhotoCopiesManager } from './MultiPhotoCopiesManager';
+import { AdSlot } from './AdSlot';
 import {
   Upload,
   Printer,
@@ -46,6 +47,8 @@ interface ControlsPanelProps {
   activeSlotIndex: number;
   cellSlots: CellSlot[];
   onApplyDistribution: (newSlots: CellSlot[]) => void;
+  adConfig: AdConfig;
+  onOpenAdSettings: () => void;
 }
 
 export const ControlsPanel: React.FC<ControlsPanelProps> = ({
@@ -70,10 +73,12 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
   activeSlotIndex,
   cellSlots,
   onApplyDistribution,
+  adConfig,
+  onOpenAdSettings,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const currentLayout = LAYOUTS.find((l) => l.id === selectedLayoutId) || LAYOUTS[1];
+  const currentLayout = LAYOUTS.find((l) => l.id === selectedLayoutId) || LAYOUTS[0];
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -568,6 +573,13 @@ export const ControlsPanel: React.FC<ControlsPanelProps> = ({
           <span>Download C# .NET 4.8 Windows 7 Project (.ZIP)</span>
         </button>
       </div>
+
+      {/* SIDEBAR AD SLOT (Automatically hidden during print) */}
+      <AdSlot
+        placement="sidebar"
+        config={adConfig}
+        onOpenSettings={onOpenAdSettings}
+      />
     </div>
   );
 };

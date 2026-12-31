@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   openExternal: (url) => ipcRenderer.invoke('portfolio:open-external', url),
   getRuntimeInfo: () => ipcRenderer.invoke('portfolio:get-runtime-info'),
+  setOfflineProPass: (pass) => ipcRenderer.invoke('app:set-offline-pro-pass', pass),
+  retryOnline: () => ipcRenderer.invoke('app:retry-online'),
 });

@@ -85,20 +85,13 @@ function renderPortfolioIconPixels() {
         continue;
       }
 
-      // Base Obsidian surface (#09090B -> #121215 subtle diagonal gradient)
+      // Base modern blue gradient (#1E3A8A -> #2563EB)
       const gradT = (x + y) / (WIDTH + HEIGHT);
-      let r = Math.round(9 + gradT * 9);
-      let g = Math.round(9 + gradT * 9);
-      let b = Math.round(11 + gradT * 10);
+      let r = Math.round(23 + gradT * 20);
+      let g = Math.round(45 + gradT * 58);
+      let b = Math.round(115 + gradT * 120);
 
-      // Subtle architectural grid lines at 64, 192
-      if (x === 64 || x === 192 || y === 64 || y === 192) {
-        r = 28;
-        g = 28;
-        b = 33;
-      }
-
-      // Outer 6px Zinc border (#27272A)
+      // Outer 6px soft white/blue border
       const isBorder =
         x < minB + 6 ||
         x > maxB - 6 ||
@@ -106,48 +99,38 @@ function renderPortfolioIconPixels() {
         y > maxB - 6 ||
         distCorner > radius - 6;
       if (isBorder) {
-        r = 39;
-        g = 39;
-        b = 42;
+        r = 147;
+        g = 197;
+        b = 253;
       }
 
-      // Top-left Electric Cobalt accent bar (x: 32..80, y: 32..40)
-      if (x >= 32 && x <= 80 && y >= 32 && y <= 40) {
-        r = 37;
-        g = 99;
-        b = 235;
-      }
+      // White 4x6 photo sheet card centered inside icon
+      const sheetL = 56;
+      const sheetR = 200;
+      const sheetT = 36;
+      const sheetB = 220;
+      if (x >= sheetL && x <= sheetR && y >= sheetT && y <= sheetB) {
+        r = 255;
+        g = 255;
+        b = 255;
 
-      // Letter 'V' in Crisp Alabaster (#FAFAFA) using thick line segments
-      const dVLeft = pointInSegmentDistance(x, y, 66, 82, 102, 178);
-      const dVRight = pointInSegmentDistance(x, y, 102, 178, 138, 82);
-      if (dVLeft <= 10.5 || dVRight <= 10.5) {
-        r = 250;
-        g = 250;
-        b = 250;
-      }
+        // 2x2 photo cells inside the 4x6 sheet
+        const inLeftCol = x >= 68 && x <= 122;
+        const inRightCol = x >= 134 && x <= 188;
+        const inTopRow = y >= 48 && y <= 122;
+        const inBottomRow = y >= 134 && y <= 208;
 
-      // Letter 'P' in Electric Cobalt (#3B82F6)
-      const dPStem = pointInSegmentDistance(x, y, 156, 82, 156, 178);
-      const dPTop = pointInSegmentDistance(x, y, 156, 82, 190, 82);
-      const dPMid = pointInSegmentDistance(x, y, 156, 132, 190, 132);
-      const dPArc = Math.abs(Math.hypot(x - 190, y - 107) - 25);
-      const inP =
-        dPStem <= 10 ||
-        (y >= 72 && y <= 142 && (dPTop <= 10 || dPMid <= 10)) ||
-        (x >= 188 && dPArc <= 10 && y >= 72 && y <= 142);
-
-      if (inP) {
-        r = 59;
-        g = 130;
-        b = 246;
-      }
-
-      // Bottom-right Emerald status indicator dot (cx: 214, cy: 214, r: 8)
-      if (Math.hypot(x - 214, y - 214) <= 8) {
-        r = 16;
-        g = 185;
-        b = 129;
+        if ((inLeftCol || inRightCol) && (inTopRow || inBottomRow)) {
+          if (inLeftCol && inTopRow) {
+            r = 59; g = 130; b = 246; // blue portrait cell
+          } else if (inRightCol && inTopRow) {
+            r = 14; g = 165; b = 233; // sky cell
+          } else if (inLeftCol && inBottomRow) {
+            r = 99; g = 102; b = 241; // indigo cell
+          } else {
+            r = 16; g = 185; b = 129; // emerald cell
+          }
+        }
       }
 
       raw[pxOffset] = r;

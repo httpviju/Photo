@@ -1,0 +1,76 @@
+name: Build & Release Photo4x6Print.exe (Original Form1 + Ads)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (default: latest)'
+        required: false
+        default: 'latest'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 .EXE (~2-3 MB)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single-file Photo4x6Print.exe
+        run: >
+          dotnet publish Photo4x6Print.csproj
+          -c Release
+          -r win-x64
+          --self-contained false
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o output
+
+      - name: Generate SHA-256 Integrity File
+        shell: pwsh
+        run: |
+          $exe = "output/Photo4x6Print.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Photo4x6Print.exe" | Set-Content -Path "output/Photo4x6Print.exe.sha256" -NoNewline
+          Write-Host "SHA256: $hash"
+
+      - name: Upload Actions Artifact (Direct Download)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Photo4x6Print-Windows-EXE
+          path: |
+            output/Photo4x6Print.exe
+            output/Photo4x6Print.exe.sha256
+
+      - name: Publish to GitHub Releases (Public Direct Download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'latest' }}
+          name: "Photo 4x6 Print (Original WinForms + Ads Only)"
+          body: |
+            ### Photo 4x6 Print — Direct Windows `.EXE` (~2–3 MB)
+
+            - Download **`Photo4x6Print.exe`** below and run directly on Windows 10/11!
+            - Original `Form1` UI untouched + WebView2 Adsterra ads (22m auto-refresh + 5s pre-print wait for Free users).
+            - Pro subscribers: ad-free, instant 0s print, offline mode.
+            - Auto-closes immediately if tampered with or debugged.
+          draft: false
+          prerelease: false
+          make_latest: "true"
+          files: |
+            output/Photo4x6Print.exe
+            output/Photo4x6Print.exe.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

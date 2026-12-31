@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>Photo4x6Print</AssemblyName>
+    <RootNamespace>Photo4x6</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>2.5.0</Version>
+    <Authors>@unfiltered.vijudo</Authors>
+    <Product>Photo 4x6 Print</Product>
+    <Description>Original Photo 4x6 Print WinForms UI (100% unchanged) with lightweight WebView2 Adsterra ads section.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

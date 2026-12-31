@@ -1,534 +1,741 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { X, Sparkles, WifiOff, RefreshCw, Crown } from 'lucide-react';
 import {
-  ArrowUpRight,
-  Terminal,
-  CheckCircle2,
-  Layers,
-  Code2,
-  Mail,
-} from 'lucide-react';
-import {
-  HERO_METRICS,
-  PORTFOLIO_PROJECTS,
-  CAPABILITY_CHAPTERS,
-  CAREER_TIMELINE,
-  PortfolioProject,
-  ProjectCategory,
-} from './data/portfolioData';
-import {
-  HeroSystemsBlueprint,
-  ProjectBentoArtwork,
-} from './components/ProjectArtwork';
-import { ProjectLightboxModal } from './components/ProjectLightboxModal';
-import { DesktopBuildStudio } from './components/DesktopBuildStudio';
-import { ContactModal } from './components/ContactModal';
+  AdConfig,
+  CellSlot,
+  LayoutId,
+  LoadedPhoto,
+  PhotoTransform,
+  PrintSettings,
+} from './types';
+import { LAYOUTS } from './utils/layoutEngine';
+import { triggerPrint, savePhotoAsJpg } from './utils/printEngine';
+import { generateMultiSamplePhotos } from './utils/samplePhoto';
+import { loadAdConfig, saveAdConfig } from './utils/adStorage';
+import { useAuth } from './contexts/AuthContext';
+import { WinTitleBar } from './components/WinTitleBar';
+import { WinMenuBar } from './components/WinMenuBar';
+import { ControlsPanel } from './components/ControlsPanel';
+import { PhotoCanvasPreview } from './components/PhotoCanvasPreview';
+import { CSharpModal } from './components/CSharpModal';
+import { HelpModal } from './components/HelpModal';
+import { AboutModal } from './components/AboutModal';
+import { AdSlot } from './components/AdSlot';
+import { AdSettingsModal } from './components/AdSettingsModal';
+import { SubscriptionModal } from './components/SubscriptionModal';
+import { PrintAdCountdownModal } from './components/PrintAdCountdownModal';
+import { AdminPanel } from './components/AdminPanel';
 
-declare global {
-  interface Window {
-    electronAPI?: {
-      isDesktop?: boolean;
-      platform?: string;
-      arch?: string;
-      versions?: {
-        electron?: string;
-        chrome?: string;
-        node?: string;
-      };
-      openExternal?: (url: string) => Promise<{ ok: boolean }>;
-      getRuntimeInfo?: () => Promise<Record<string, unknown>>;
+const DEFAULT_TRANSFORM: PhotoTransform = {
+  zoom: 1.0,
+  panX: 0,
+  panY: 0,
+  rotation: 0,
+};
+
+function createSlotsForLayout(
+  layoutId: LayoutId,
+  photos: LoadedPhoto[]
+): CellSlot[] {
+  const layout = LAYOUTS.find((l) => l.id === layoutId) || LAYOUTS[0];
+  return Array.from({ length: layout.photoCount }, (_, idx) => {
+    let photoId: string | null = null;
+    if (photos.length > 0) {
+      // Friendly default distribution for 8-photo layout with 3 photos: 6 + 1 + 1
+      if (layout.photoCount === 8 && photos.length === 3) {
+        if (idx < 6) photoId = photos[0].id;
+        else if (idx === 6) photoId = photos[1].id;
+        else photoId = photos[2].id;
+      } else {
+        photoId = photos[idx % photos.length].id;
+      }
+    }
+    return {
+      photoId,
+      transform: { ...DEFAULT_TRANSFORM },
     };
-  }
+  });
 }
 
-const CATEGORIES: ProjectCategory[] = [
-  'All Projects',
-  'Full-Stack',
-  'Desktop & Systems',
-  'UI Architecture',
-];
+function loadImageElement(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = dataUrl;
+  });
+}
+
+function rotateDataUrl90(dataUrl: string): Promise<{
+  dataUrl: string;
+  image: HTMLImageElement;
+  width: number;
+  height: number;
+}> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalHeight;
+      canvas.height = img.naturalWidth;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas context unavailable'));
+        return;
+      }
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      const nextUrl = canvas.toDataURL('image/jpeg', 0.95);
+      loadImageElement(nextUrl)
+        .then((rotatedImg) => {
+          resolve({
+            dataUrl: nextUrl,
+            image: rotatedImg,
+            width: rotatedImg.naturalWidth,
+            height: rotatedImg.naturalHeight,
+          });
+        })
+        .catch(reject);
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
 
 export function App() {
-  const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All Projects');
-  const [selectedProject, setSelectedProject] = useState<PortfolioProject | null>(null);
-  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [loadedPhotos, setLoadedPhotos] = useState<LoadedPhoto[]>([]);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+  const [selectedLayoutId, setSelectedLayoutId] = useState<LayoutId>('8-photo');
+  const [cellSlots, setCellSlots] = useState<CellSlot[]>(() =>
+    createSlotsForLayout('8-photo', [])
+  );
+  const [activeSlotIndex, setActiveSlotIndex] = useState<number>(0);
 
-  const isElectronRuntime = Boolean(
-    typeof window !== 'undefined' && window.electronAPI?.isDesktop
+  const [settings, setSettings] = useState<PrintSettings>({
+    quantity: 1,
+    fitMode: 'center-crop',
+    showCutLines: true,
+    showBorder: false,
+    borderColor: '#cbd5e1',
+    borderWidthPx: 2,
+  });
+
+  const {
+    firebaseUser,
+    isAdmin,
+    isOnline,
+    isSubscriptionActive,
+    isOfflineProAllowed,
+    offlinePassPlanName,
+    publicConfig,
+  } = useAuth();
+  const isBlockedOffline = !isOnline && !isOfflineProAllowed;
+
+  const [currentRoute, setCurrentRoute] = useState<'studio' | 'admin'>(() =>
+    window.location.pathname.replace(/\/+$/, '') === '/admin' ? 'admin' : 'studio'
+  );
+  const navigate = useCallback((route: 'studio' | 'admin') => {
+    const targetPath = route === 'admin' ? '/admin' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setCurrentRoute(route);
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(
+        window.location.pathname.replace(/\/+$/, '') === '/admin'
+          ? 'admin'
+          : 'studio'
+      );
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const [isCSharpOpen, setIsCSharpOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isAdSettingsOpen, setIsAdSettingsOpen] = useState(false);
+  const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
+  const [isPrintCountdownOpen, setIsPrintCountdownOpen] = useState(false);
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false);
+  const [adConfig, setAdConfig] = useState<AdConfig>(() => loadAdConfig());
+
+  const handleSaveAdConfig = useCallback((nextConfig: AdConfig) => {
+    setAdConfig(nextConfig);
+    saveAdConfig(nextConfig);
+  }, []);
+
+  const effectiveAdConfig = useMemo<AdConfig>(() => {
+    const isPaidSubscriber = isSubscriptionActive && !isAdmin;
+    if (isPaidSubscriber || publicConfig?.adsEnabled === false) {
+      return { ...adConfig, enabled: false };
+    }
+    if ((adConfig.mode === 'preview' || adConfig.mode === 'adsterra') && publicConfig) {
+      const globalAdsterraBottom = publicConfig.adsterraBottomKey?.trim() || '';
+      const globalAdsterraSidebar = publicConfig.adsterraSidebarKey?.trim() || '';
+      if (globalAdsterraBottom || globalAdsterraSidebar) {
+        return {
+          ...adConfig,
+          mode: 'adsterra',
+          adsterraScriptHost:
+            publicConfig.adsterraScriptHost?.trim() || adConfig.adsterraScriptHost,
+          adsterraBottomKey: globalAdsterraBottom || adConfig.adsterraBottomKey,
+          adsterraSidebarKey: globalAdsterraSidebar || adConfig.adsterraSidebarKey,
+          adsterraBottomWidth:
+            publicConfig.adsterraBottomWidth || adConfig.adsterraBottomWidth,
+          adsterraBottomHeight:
+            publicConfig.adsterraBottomHeight || adConfig.adsterraBottomHeight,
+          adsterraSidebarWidth:
+            publicConfig.adsterraSidebarWidth || adConfig.adsterraSidebarWidth,
+          adsterraSidebarHeight:
+            publicConfig.adsterraSidebarHeight || adConfig.adsterraSidebarHeight,
+        };
+      }
+      if (
+        adConfig.mode === 'preview' &&
+        publicConfig.adsensePublisherId &&
+        publicConfig.adsensePublisherId.trim()
+      ) {
+        return {
+          ...adConfig,
+          mode: 'adsense',
+          adsensePublisherId: publicConfig.adsensePublisherId.trim(),
+          adsenseBottomSlotId:
+            publicConfig.adsenseBottomSlotId?.trim() || adConfig.adsenseBottomSlotId,
+          adsenseSidebarSlotId:
+            publicConfig.adsenseSidebarSlotId?.trim() || adConfig.adsenseSidebarSlotId,
+        };
+      }
+    }
+    return adConfig;
+  }, [adConfig, isAdmin, isSubscriptionActive, publicConfig]);
+
+  const globalFileInputRef = useRef<HTMLInputElement | null>(null);
+  const currentLayout = LAYOUTS.find((l) => l.id === selectedLayoutId) || LAYOUTS[0];
+
+  // Load sample pack helper
+  const handleLoadSamplePack = useCallback(async () => {
+    const samples = generateMultiSamplePhotos();
+    const loaded: LoadedPhoto[] = [];
+    for (const s of samples) {
+      try {
+        const image = await loadImageElement(s.dataUrl);
+        loaded.push({
+          id: `${s.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: s.name,
+          image,
+          dataUrl: s.dataUrl,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        });
+      } catch {
+        // skip failed sample
+      }
+    }
+    if (loaded.length > 0) {
+      setLoadedPhotos(loaded);
+      setSelectedPhotoId(loaded[0].id);
+      setCellSlots(createSlotsForLayout(selectedLayoutId, loaded));
+      setActiveSlotIndex(0);
+    }
+  }, [selectedLayoutId]);
+
+  // Initial load with sample pack so preview sheet is immediately ready
+  const hasInitializedRef = useRef(false);
+  useEffect(() => {
+    if (hasInitializedRef.current) return;
+    hasInitializedRef.current = true;
+    void handleLoadSamplePack();
+  }, [handleLoadSamplePack]);
+
+  // Handle adding multiple files from disk / drag & drop
+  const handleFilesSelected = useCallback(
+    async (files: FileList | File[]) => {
+      const fileArray = Array.from(files).filter((f) =>
+        f.type.startsWith('image/')
+      );
+      if (fileArray.length === 0) return;
+
+      const added: LoadedPhoto[] = [];
+      for (const file of fileArray) {
+        try {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const image = await loadImageElement(dataUrl);
+          added.push({
+            id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            name: file.name,
+            image,
+            dataUrl,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
+          });
+        } catch {
+          // ignore unreadable image file
+        }
+      }
+
+      if (added.length === 0) return;
+
+      const nextPhotos = [...loadedPhotos, ...added];
+      setLoadedPhotos(nextPhotos);
+      setCellSlots((prevSlots) => {
+        const emptyCount = prevSlots.filter((s) => !s.photoId).length;
+        if (emptyCount === prevSlots.length) {
+          return createSlotsForLayout(selectedLayoutId, nextPhotos);
+        }
+        return prevSlots;
+      });
+      setSelectedPhotoId(added[0].id);
+    },
+    [loadedPhotos, selectedLayoutId]
   );
 
-  const filteredProjects = useMemo(() => {
-    if (activeCategory === 'All Projects') return PORTFOLIO_PROJECTS;
-    return PORTFOLIO_PROJECTS.filter((p) => p.category === activeCategory);
-  }, [activeCategory]);
+  // Switch layout while preserving as many assigned photos as possible
+  const handleSelectLayout = useCallback(
+    (layoutId: LayoutId) => {
+      setSelectedLayoutId(layoutId);
+      setActiveSlotIndex(0);
+      setCellSlots(createSlotsForLayout(layoutId, loadedPhotos));
+    },
+    [loadedPhotos]
+  );
 
-  const handleOpenExternal = (url: string) => {
-    if (window.electronAPI?.openExternal) {
-      window.electronAPI.openExternal(url);
+  // Remove photo from library and clear slots referencing it
+  const handleRemovePhoto = useCallback(
+    (photoId: string) => {
+      const remaining = loadedPhotos.filter((p) => p.id !== photoId);
+      setLoadedPhotos(remaining);
+      if (selectedPhotoId === photoId) {
+        setSelectedPhotoId(remaining[0]?.id || null);
+      }
+      setCellSlots((prevSlots) =>
+        prevSlots.map((slot) =>
+          slot.photoId === photoId
+            ? { ...slot, photoId: remaining[0]?.id || null }
+            : slot
+        )
+      );
+    },
+    [loadedPhotos, selectedPhotoId]
+  );
+
+  // Rotate photo source 90° inside the library (single async execution)
+  const handleRotatePhotoInLibrary = useCallback(
+    async (photoId: string) => {
+      const target = loadedPhotos.find((p) => p.id === photoId);
+      if (!target) return;
+      try {
+        const rotated = await rotateDataUrl90(target.dataUrl);
+        setLoadedPhotos((current) =>
+          current.map((p) =>
+            p.id === photoId
+              ? {
+                  ...p,
+                  dataUrl: rotated.dataUrl,
+                  image: rotated.image,
+                  width: rotated.width,
+                  height: rotated.height,
+                }
+              : p
+          )
+        );
+      } catch {
+        // ignore failed rotation
+      }
+    },
+    [loadedPhotos]
+  );
+
+  // Slot transforms & rotation
+  const handleUpdateSlotTransform = useCallback(
+    (slotIndex: number, updater: (prev: PhotoTransform) => PhotoTransform) => {
+      setCellSlots((prev) =>
+        prev.map((slot, idx) =>
+          idx === slotIndex
+            ? { ...slot, transform: updater(slot.transform) }
+            : slot
+        )
+      );
+    },
+    []
+  );
+
+  const handleRotateSelectedSlot = useCallback(() => {
+    handleUpdateSlotTransform(activeSlotIndex, (prev) => ({
+      ...prev,
+      rotation: (prev.rotation + 90) % 360,
+    }));
+  }, [activeSlotIndex, handleUpdateSlotTransform]);
+
+  const handleRotateAllPhotos = useCallback(() => {
+    setCellSlots((prev) =>
+      prev.map((slot) => ({
+        ...slot,
+        transform: {
+          ...slot.transform,
+          rotation: (slot.transform.rotation + 90) % 360,
+        },
+      }))
+    );
+  }, []);
+
+  const handleResetTransform = useCallback(() => {
+    setCellSlots((prev) =>
+      prev.map((slot) => ({
+        ...slot,
+        transform: { ...DEFAULT_TRANSFORM },
+      }))
+    );
+  }, []);
+
+  // Slot photo assignment helpers
+  const handleAssignPhotoToSlot = useCallback(
+    (slotIndex: number, photoId: string) => {
+      setCellSlots((prev) =>
+        prev.map((slot, idx) =>
+          idx === slotIndex ? { ...slot, photoId } : slot
+        )
+      );
+    },
+    []
+  );
+
+  const handleFileDroppedOnSlot = useCallback(
+    async (slotIndex: number, file: File) => {
+      if (!file.type.startsWith('image/')) return;
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const image = await loadImageElement(dataUrl);
+        const newPhoto: LoadedPhoto = {
+          id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          name: file.name,
+          image,
+          dataUrl,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        };
+        setLoadedPhotos((prev) => [...prev, newPhoto]);
+        setSelectedPhotoId(newPhoto.id);
+        setCellSlots((prev) =>
+          prev.map((slot, idx) =>
+            idx === slotIndex
+              ? { photoId: newPhoto.id, transform: { ...DEFAULT_TRANSFORM } }
+              : slot
+          )
+        );
+      } catch {
+        // ignore invalid dropped file
+      }
+    },
+    []
+  );
+
+  const handleAutoDistributeSlots = useCallback(() => {
+    if (loadedPhotos.length === 0) return;
+    setCellSlots((prev) =>
+      prev.map((slot, idx) => ({
+        ...slot,
+        photoId: loadedPhotos[idx % loadedPhotos.length].id,
+      }))
+    );
+  }, [loadedPhotos]);
+
+  const handleFillAllWithSelected = useCallback(() => {
+    const targetId = selectedPhotoId || loadedPhotos[0]?.id || null;
+    if (!targetId) return;
+    setCellSlots((prev) =>
+      prev.map((slot) => ({
+        ...slot,
+        photoId: targetId,
+      }))
+    );
+  }, [selectedPhotoId, loadedPhotos]);
+
+  // Print & Save
+  const executePrintNow = useCallback(() => {
+    setIsPrintCountdownOpen(false);
+    // Defer slightly so the countdown modal unmounts cleanly before print dialog opens
+    window.setTimeout(() => {
+      triggerPrint(loadedPhotos, currentLayout, cellSlots, settings);
+    }, 80);
+  }, [loadedPhotos, currentLayout, cellSlots, settings]);
+
+  const handlePrint = useCallback(() => {
+    if (isBlockedOffline) return;
+    if (effectiveAdConfig.enabled) {
+      setIsPrintCountdownOpen(true);
       return;
     }
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.target = '_blank';
-    anchor.rel = 'noopener noreferrer';
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-  };
+    triggerPrint(loadedPhotos, currentLayout, cellSlots, settings);
+  }, [
+    isBlockedOffline,
+    effectiveAdConfig.enabled,
+    loadedPhotos,
+    currentLayout,
+    cellSlots,
+    settings,
+  ]);
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+  const handleSave = useCallback(() => {
+    if (isBlockedOffline) return;
+    savePhotoAsJpg(loadedPhotos, currentLayout, cellSlots, settings);
+  }, [isBlockedOffline, loadedPhotos, currentLayout, cellSlots, settings]);
 
-  return (
-    <div className="min-h-screen bg-[#09090B] text-[#FAFAFA] flex flex-col selection:bg-[#2563EB] selection:text-white">
-      {/* 3-ZONE STICKY TOP NAVIGATION BAR (Height: 64px) */}
-      <header className="sticky top-0 z-40 h-16 backdrop-blur-md bg-[#09090B]/85 border-b border-[#27272A]">
-        <div className="max-w-[1280px] mx-auto h-full px-6 flex items-center justify-between">
-          {/* Zone 1: Brand Monogram & Wordmark */}
-          <a
-            href="#top"
-            className="flex items-center gap-3 group focus:outline-none"
-          >
-            <div className="w-8 h-8 rounded-lg bg-[#121215] border border-[#27272A] group-hover:border-[#2563EB] flex items-center justify-center transition-colors">
-              <span className="font-mono-code text-xs font-semibold text-[#FAFAFA]">
-                V<span className="text-[#3B82F6]">P</span>
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-display text-sm font-semibold tracking-tight text-[#FAFAFA]">
-                Vijay Portfolio
-              </span>
-              <span className="font-mono-code text-[10px] text-[#71717A] tracking-[0.06em]">
-                {isElectronRuntime ? 'WIN32 DESKTOP RUNTIME' : 'SYSTEMS & FULL-STACK'}
-              </span>
-            </div>
-          </a>
+  // Keyboard shortcuts: Ctrl+O, Ctrl+P, Ctrl+S (only active in studio view & when allowed)
+  useEffect(() => {
+    if (currentRoute !== 'studio' || isBlockedOffline) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === 'o') {
+        e.preventDefault();
+        globalFileInputRef.current?.click();
+      } else if (key === 'p') {
+        e.preventDefault();
+        handlePrint();
+      } else if (key === 's') {
+        e.preventDefault();
+        handleSave();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [currentRoute, isBlockedOffline, handlePrint, handleSave]);
 
-          {/* Zone 2: 4 Top-Level Section Links */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden md:flex items-center gap-8"
-          >
-            <button
-              type="button"
-              onClick={() => scrollToSection('work')}
-              className="text-sm text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
-            >
-              Work
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('capabilities')}
-              className="text-sm text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
-            >
-              Capabilities
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('experience')}
-              className="text-sm text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
-            >
-              Experience
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('desktop-build')}
-              className="text-sm text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
-            >
-              Desktop Build
-            </button>
-          </nav>
+  if (currentRoute === 'admin') {
+    return <AdminPanel onBackToApp={() => navigate('studio')} />;
+  }
 
-          {/* Zone 3: Single Primary Action Button */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsContactOpen(true)}
-              className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-mono-code font-medium text-white transition-colors cursor-pointer"
-            >
-              Contact Vijay
-            </button>
+  // Subscription-Only Offline Gate: Free / non-subscribed users MUST stay online
+  if (isBlockedOffline) {
+    return (
+      <div className="h-screen w-screen bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50 flex items-center justify-center p-6">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-xl p-7 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700">
+            <WifiOff className="w-8 h-8" />
           </div>
-        </div>
-      </header>
-
-      {/* MAIN CONTENT */}
-      <main id="top" className="flex-1">
-        {/* SPLIT-SCREEN HERO + FULL-WIDTH 4-METRIC STRIP */}
-        <section className="pt-16 pb-20 lg:pt-24 lg:pb-24">
-          <div className="max-w-[1280px] mx-auto px-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-              {/* Left 7 Columns: Editorial Positioning & CTAs */}
-              <div className="lg:col-span-7 space-y-6">
-                {/* Unboxed Monospace Status Kicker (Strict Zero-Pill Rule) */}
-                <div className="flex items-center gap-2.5 font-mono-code text-xs uppercase tracking-[0.08em] text-[#A1A1AA]">
-                  <span className="w-2 h-2 bg-[#10B981] inline-block shrink-0" />
-                  <span>
-                    AVAILABLE FOR SELECT ARCHITECTURAL ROLES · WIN10/11 X64 READY
-                  </span>
-                </div>
-
-                {/* Display Headline with Italic Serif Accent */}
-                <h1 className="font-display text-4xl sm:text-5xl lg:text-[62px] font-semibold tracking-[-0.035em] leading-[1.05] text-[#FAFAFA]">
-                  Architecting{' '}
-                  <span className="font-serif-accent italic font-normal text-[#A1A1AA]">
-                    Resilient
-                  </span>{' '}
-                  Full-Stack &amp; Native Desktop Systems.
-                </h1>
-
-                {/* Lead Paragraph */}
-                <p className="text-base sm:text-lg text-[#A1A1AA] leading-[1.65] max-w-[62ch]">
-                  I’m <strong className="text-[#FAFAFA] font-medium">Vijay</strong>, a Principal Systems &amp; Full-Stack Engineer specializing in high-frequency web platforms, commercial imaging tools, and standalone Windows desktop applications packaged with Electron and native .NET runtimes.
-                </p>
-
-                {/* Primary & Secondary Rectangular Actions */}
-                <div className="pt-2 flex flex-wrap items-center gap-4">
-                  <a
-                    href="/releases/Vijay-Portfolio-Setup.exe"
-                    download="Vijay-Portfolio-Setup.exe"
-                    className="px-6 py-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-mono-code font-medium uppercase tracking-[0.06em] text-white flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>Download Windows Installer (.EXE)</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('desktop-build')}
-                    className="px-6 py-3.5 rounded-lg bg-[#121215] border border-[#27272A] hover:border-[#3F3F46] text-xs font-mono-code font-medium uppercase tracking-[0.06em] text-[#FAFAFA] flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Terminal className="w-3.5 h-3.5 text-[#3B82F6]" />
-                    <span>All Release Assets &amp; Build Studio</span>
-                  </button>
-                </div>
-
-                {/* Unboxed Monospace Technical Signature */}
-                <div className="pt-4 font-mono-code text-xs text-[#71717A]">
-                  CORE STACK: REACT 19 · TYPESCRIPT · ELECTRON · NODE.JS · C# .NET · POSTGRESQL
-                </div>
-              </div>
-
-              {/* Right 5 Columns: Interactive Architectural Showcase Card */}
-              <div className="lg:col-span-5">
-                <HeroSystemsBlueprint />
-              </div>
-            </div>
-
-            {/* Full-Width 4-Metric Strip Below the Split */}
-            <div className="mt-16 lg:mt-20 grid grid-cols-2 lg:grid-cols-4 border border-[#27272A] rounded-xl bg-[#121215]/70 divide-y lg:divide-y-0 lg:divide-x divide-[#27272A]">
-              {HERO_METRICS.map((metric) => (
-                <div key={metric.label} className="p-6 sm:p-7">
-                  <div className="font-mono-code text-2xl sm:text-3xl font-semibold text-[#FAFAFA] tracking-tight">
-                    {metric.value}
-                  </div>
-                  <div className="mt-1.5 text-xs font-mono-code uppercase tracking-[0.06em] text-[#71717A]">
-                    {metric.label}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SELECTED WORK — ASYMMETRIC BENTO SHOWCASE */}
-        <section
-          id="work"
-          className="py-24 border-t border-[#27272A] scroll-mt-16"
-        >
-          <div className="max-w-[1280px] mx-auto px-6">
-            {/* Header & Unboxed Bottom-Border Category Tabs */}
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
-              <div>
-                <div className="flex items-center gap-2.5 font-mono-code text-xs uppercase tracking-[0.08em] text-[#3B82F6] mb-3">
-                  <span className="w-2 h-2 bg-[#2563EB] inline-block" />
-                  <span>SELECTED ENGINEERING ARCHIVE · 2023—2025</span>
-                </div>
-                <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#FAFAFA] tracking-tight">
-                  Production <span className="font-serif-accent italic font-normal text-[#A1A1AA]">Case Studies</span>
-                </h2>
-              </div>
-
-              {/* Unboxed Bottom-Border Filter Bar (Strict Zero-Pill Rule) */}
-              <div
-                role="tablist"
-                aria-label="Filter projects by domain"
-                className="flex items-center border-b border-[#27272A] overflow-x-auto"
-              >
-                {CATEGORIES.map((category) => {
-                  const isActive = activeCategory === category;
-                  const count =
-                    category === 'All Projects'
-                      ? PORTFOLIO_PROJECTS.length
-                      : PORTFOLIO_PROJECTS.filter((p) => p.category === category).length;
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveCategory(category)}
-                      className={`px-4 py-3 font-mono-code text-xs uppercase tracking-[0.06em] border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-                        isActive
-                          ? 'border-[#2563EB] text-[#FAFAFA]'
-                          : 'border-transparent text-[#71717A] hover:text-[#A1A1AA]'
-                      }`}
-                    >
-                      <span>{category}</span>
-                      <span className="ml-1.5 text-[10px] text-[#71717A]">
-                        [{count}]
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 12-Column Bento Grid (24px = gap-6, Max 3 Data Points Per Card) */}
-            <div className="grid grid-cols-12 gap-6">
-              {filteredProjects.map((project) => (
-                <article
-                  key={project.id}
-                  onClick={() => setSelectedProject(project)}
-                  className={`${
-                    activeCategory === 'All Projects'
-                      ? project.bentoSpan
-                      : 'col-span-12 lg:col-span-6'
-                  } group bg-[#121215] border border-[#27272A] hover:border-[#3F3F46] rounded-xl overflow-hidden flex flex-col cursor-pointer transition-all duration-300`}
-                >
-                  {/* Bespoke High-Contrast SVG Artwork Preview */}
-                  <ProjectBentoArtwork type={project.artworkType} />
-
-                  {/* Card Body: Strictly Capped at 3 Data Points (1. Kicker, 2. Title, 3. 1-Line Summary) */}
-                  <div className="p-6 sm:p-7 flex-1 flex flex-col justify-between">
-                    <div>
-                      {/* Data Point 1: Category / Year Kicker */}
-                      <div className="flex items-center justify-between font-mono-code text-xs uppercase tracking-[0.08em] text-[#71717A] mb-2.5">
-                        <span>{project.kicker}</span>
-                        <span className="flex items-center gap-1 text-[#3B82F6] group-hover:translate-x-0.5 transition-transform">
-                          <span>INSPECT SPEC</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-
-                      {/* Data Point 2: Project Title */}
-                      <h3 className="font-display text-xl sm:text-2xl font-semibold text-[#FAFAFA] tracking-tight group-hover:text-[#60A5FA] transition-colors">
-                        {project.title}
-                      </h3>
-                    </div>
-
-                    {/* Data Point 3: Concise 1-Line Outcome Summary */}
-                    <p className="mt-3 text-sm text-[#A1A1AA] leading-relaxed line-clamp-2">
-                      {project.summary}
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* EDITORIAL CAPABILITIES CHAPTERS (01., 02., 03.) */}
-        <section
-          id="capabilities"
-          className="py-24 border-t border-[#27272A] scroll-mt-16"
-        >
-          <div className="max-w-[1280px] mx-auto px-6">
-            <div className="mb-14">
-              <div className="flex items-center gap-2.5 font-mono-code text-xs uppercase tracking-[0.08em] text-[#3B82F6] mb-3">
-                <span className="w-2 h-2 bg-[#2563EB] inline-block" />
-                <span>ARCHITECTURAL DISCIPLINES</span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#FAFAFA] tracking-tight">
-                Engineering <span className="font-serif-accent italic font-normal text-[#A1A1AA]">Capabilities</span>
-              </h2>
-            </div>
-
-            <div className="divide-y divide-[#27272A] border-t border-b border-[#27272A]">
-              {CAPABILITY_CHAPTERS.map((chapter) => (
-                <div
-                  key={chapter.number}
-                  className="py-10 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-                >
-                  {/* Left 4 Columns: Editorial Number & Chapter Title */}
-                  <div className="lg:col-span-4 space-y-2">
-                    <div className="font-mono-code text-sm font-semibold text-[#3B82F6]">
-                      {chapter.number}
-                    </div>
-                    <h3 className="font-display text-2xl font-semibold text-[#FAFAFA] tracking-tight">
-                      {chapter.title}
-                    </h3>
-                    <div className="font-mono-code text-xs text-[#71717A] leading-relaxed pt-1">
-                      {chapter.subtitle}
-                    </div>
-                  </div>
-
-                  {/* Middle 4 Columns: Narrative Description */}
-                  <div className="lg:col-span-4">
-                    <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed">
-                      {chapter.description}
-                    </p>
-                    <div className="mt-5 pt-4 border-t border-[#27272A]/70">
-                      <div className="font-mono-code text-[10px] uppercase tracking-[0.08em] text-[#71717A]">
-                        PRIMARY TOOLCHAIN
-                      </div>
-                      <div className="font-mono-code text-xs text-[#FAFAFA] mt-1">
-                        {chapter.stackSummary}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right 4 Columns: Concrete Deliverables */}
-                  <div className="lg:col-span-4 bg-[#121215] border border-[#27272A] rounded-xl p-5 space-y-3">
-                    <div className="flex items-center gap-2 font-mono-code text-xs uppercase tracking-[0.08em] text-[#FAFAFA]">
-                      <Layers className="w-3.5 h-3.5 text-[#3B82F6]" />
-                      <span>Production Deliverables</span>
-                    </div>
-                    <ul className="space-y-2.5">
-                      {chapter.deliverables.map((item) => (
-                        <li
-                          key={item}
-                          className="flex items-start gap-2.5 text-xs sm:text-sm text-[#A1A1AA] leading-relaxed"
-                        >
-                          <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CHRONOLOGICAL CAREER EXPERIENCE TIMELINE */}
-        <section
-          id="experience"
-          className="py-24 border-t border-[#27272A] scroll-mt-16"
-        >
-          <div className="max-w-[1280px] mx-auto px-6">
-            <div className="mb-14">
-              <div className="flex items-center gap-2.5 font-mono-code text-xs uppercase tracking-[0.08em] text-[#3B82F6] mb-3">
-                <span className="w-2 h-2 bg-[#2563EB] inline-block" />
-                <span>CAREER TRAJECTORY &amp; LEADERSHIP</span>
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#FAFAFA] tracking-tight">
-                Engineering <span className="font-serif-accent italic font-normal text-[#A1A1AA]">Tenure</span>
-              </h2>
-            </div>
-
-            <div className="space-y-6">
-              {CAREER_TIMELINE.map((milestone) => (
-                <div
-                  key={milestone.period}
-                  className="p-6 sm:p-8 bg-[#121215] border border-[#27272A] rounded-xl grid grid-cols-1 lg:grid-cols-12 gap-6"
-                >
-                  {/* Left 4 Columns: Period, Role, Company */}
-                  <div className="lg:col-span-4 space-y-1.5">
-                    <div className="font-mono-code text-xs uppercase tracking-[0.08em] text-[#3B82F6]">
-                      {milestone.period} · {milestone.location}
-                    </div>
-                    <h3 className="font-display text-xl font-semibold text-[#FAFAFA]">
-                      {milestone.role}
-                    </h3>
-                    <div className="font-mono-code text-xs text-[#A1A1AA]">
-                      {milestone.company}
-                    </div>
-                  </div>
-
-                  {/* Right 8 Columns: Impact & Unboxed Monospace Tech Line */}
-                  <div className="lg:col-span-8 space-y-4">
-                    <p className="text-sm sm:text-base text-[#A1A1AA] leading-relaxed">
-                      {milestone.summary}
-                    </p>
-                    <ul className="space-y-2">
-                      {milestone.highlights.map((highlight) => (
-                        <li
-                          key={highlight}
-                          className="flex items-start gap-2.5 text-sm text-[#FAFAFA]"
-                        >
-                          <Code2 className="w-4 h-4 text-[#3B82F6] shrink-0 mt-0.5" />
-                          <span>{highlight}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="pt-3 border-t border-[#27272A] font-mono-code text-xs text-[#71717A]">
-                      STACK: <span className="text-[#FAFAFA]">{milestone.techLine}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* STANDALONE WINDOWS (.EXE) DESKTOP BUILD & PACKAGING STUDIO */}
-        <DesktopBuildStudio isElectronRuntime={isElectronRuntime} />
-      </main>
-
-      {/* ARCHITECTURAL FOOTER */}
-      <footer className="border-t border-[#27272A] bg-[#09090B] py-14">
-        <div className="max-w-[1280px] mx-auto px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-8">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3">
-              <div className="w-7 h-7 rounded-lg bg-[#121215] border border-[#27272A] flex items-center justify-center">
-                <span className="font-mono-code text-xs font-semibold text-[#FAFAFA]">
-                  V<span className="text-[#3B82F6]">P</span>
-                </span>
-              </div>
-              <span className="font-display text-base font-semibold text-[#FAFAFA]">
-                Vijay Portfolio
-              </span>
-            </div>
-            <p className="font-mono-code text-xs text-[#71717A]">
-              STANDALONE WINDOWS 10/11 (X64) DESKTOP &amp; WEB EDITION · APP ID: COM.VIJAY.PORTFOLIO
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">
+              Internet Connection Required
+            </h1>
+            <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+              Free version sirf <strong>internet connect</strong> hone par kaam
+              karta hai. Kripya apna Wi-Fi / Hotspot on karein aur{' '}
+              <strong>Retry</strong> dabayein.
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-6">
-            <button
-              type="button"
-              onClick={() => handleOpenExternal('https://github.com/vijay-portfolio')}
-              className="font-mono-code text-xs text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center gap-1 cursor-pointer"
-            >
-              <span>GITHUB</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#71717A]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenExternal('https://linkedin.com/in/vijay-portfolio')}
-              className="font-mono-code text-xs text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center gap-1 cursor-pointer"
-            >
-              <span>LINKEDIN</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#71717A]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenExternal('mailto:thakorvijay51098@gmail.com')}
-              className="font-mono-code text-xs text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center gap-1.5 cursor-pointer"
-            >
-              <Mail className="w-3.5 h-3.5 text-[#3B82F6]" />
-              <span>THAKORVIJAY51098@GMAIL.COM</span>
-            </button>
+          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-left text-xs text-blue-950 flex items-start gap-2.5">
+            <Crown className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Offline Use Sirf Pro Subscription Par</p>
+              <p className="text-[11px] text-blue-900/80 mt-0.5">
+                Online aakar <strong>₹2 / 15 Days Pro Pass</strong> activate
+                karein — uske baad aap bina internet ke bhi ad-free 4×6 print
+                kar sakte hain.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.electronAPI?.retryOnline) {
+                void window.electronAPI.retryOnline();
+              } else {
+                window.location.reload();
+              }
+            }}
+            className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry Connection</span>
+          </button>
+          <p className="text-[10px] text-slate-400">Photo 4×6 Print Studio</p>
         </div>
-      </footer>
+      </div>
+    );
+  }
 
-      {/* FULLSCREEN PROJECT DETAIL LIGHTBOX MODAL */}
-      <ProjectLightboxModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-        onOpenExternal={handleOpenExternal}
+  return (
+    <div className="h-screen w-screen flex flex-col bg-slate-100 text-slate-900 overflow-hidden">
+      {/* Hidden global file input for Menu / Ctrl+O */}
+      <input
+        ref={globalFileInputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/jpg,image/png,image/bmp,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files && e.target.files.length > 0) {
+            void handleFilesSelected(e.target.files);
+          }
+          e.target.value = '';
+        }}
       />
 
-      {/* DIRECT CONTACT & INQUIRY MODAL */}
-      <ContactModal
-        isOpen={isContactOpen}
-        onClose={() => setIsContactOpen(false)}
-        onOpenExternal={handleOpenExternal}
+      {/* Offline Pro Mode Strip (hidden on print) */}
+      {!isOnline && isOfflineProAllowed && (
+        <div className="bg-emerald-600 text-white px-4 py-1 text-[11px] font-semibold flex items-center justify-center gap-2 print:hidden">
+          <Crown className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+          <span>
+            Offline Pro Mode Active ({offlinePassPlanName || 'Pro Pass'}) — Ads disabled &amp; printing enabled
+          </span>
+        </div>
+      )}
+
+      {/* Global Announcement Banner (from Admin Panel) */}
+      {publicConfig?.announcement?.trim() && !announcementDismissed && (
+        <div className="bg-indigo-600 text-white px-4 py-1.5 text-xs flex items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="truncate font-medium">
+              {publicConfig.announcement.trim()}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAnnouncementDismissed(true)}
+            className="text-indigo-200 hover:text-white p-0.5 rounded cursor-pointer shrink-0"
+            title="Dismiss announcement"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Top Application Header */}
+      <WinTitleBar
+        onOpenCSharp={() => setIsCSharpOpen(true)}
+        onOpenAbout={() => setIsAboutOpen(true)}
+        onOpenSubscription={() => setIsSubscriptionOpen(true)}
+        onOpenAdmin={() => navigate('admin')}
+        isAdmin={isAdmin}
+        isSubscriptionActive={isSubscriptionActive}
+        userEmail={firebaseUser?.email ?? null}
+      />
+
+      {/* Desktop Menu Bar */}
+      <WinMenuBar
+        onSelectPhotoClick={() => globalFileInputRef.current?.click()}
+        onPrintClick={handlePrint}
+        onSaveClick={handleSave}
+        selectedLayout={selectedLayoutId}
+        onSelectLayout={handleSelectLayout}
+        showCutLines={settings.showCutLines}
+        onToggleCutLines={() =>
+          setSettings((prev) => ({ ...prev, showCutLines: !prev.showCutLines }))
+        }
+        showBorder={settings.showBorder}
+        onToggleBorder={() =>
+          setSettings((prev) => ({ ...prev, showBorder: !prev.showBorder }))
+        }
+        onResetTransform={handleResetTransform}
+        onRotateSelectedSlot={handleRotateSelectedSlot}
+        onRotateAllPhotos={handleRotateAllPhotos}
+        onAutoDistribute={handleAutoDistributeSlots}
+        onLoadSamplePack={() => void handleLoadSamplePack()}
+        onOpenCSharp={() => setIsCSharpOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
+        onOpenAbout={() => setIsAboutOpen(true)}
+        onOpenAdSettings={() => setIsAdSettingsOpen(true)}
+        onOpenSubscription={() => setIsSubscriptionOpen(true)}
+        onOpenAdmin={() => navigate('admin')}
+      />
+
+      {/* Main Studio Workspace */}
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+        <ControlsPanel
+          loadedPhotos={loadedPhotos}
+          selectedPhotoId={selectedPhotoId}
+          onSelectPhoto={setSelectedPhotoId}
+          onFilesSelected={(files) => void handleFilesSelected(files)}
+          onLoadSamplePack={() => void handleLoadSamplePack()}
+          onRemovePhoto={handleRemovePhoto}
+          onRotatePhotoInLibrary={(id) => void handleRotatePhotoInLibrary(id)}
+          selectedLayoutId={selectedLayoutId}
+          onSelectLayout={handleSelectLayout}
+          settings={settings}
+          onUpdateSettings={setSettings}
+          onRotateSelectedSlot={handleRotateSelectedSlot}
+          onRotateAllPhotos={handleRotateAllPhotos}
+          onAutoDistributeSlots={handleAutoDistributeSlots}
+          onFillAllWithSelected={handleFillAllWithSelected}
+          onPrint={handlePrint}
+          onSave={handleSave}
+          onOpenCSharp={() => setIsCSharpOpen(true)}
+          activeSlotIndex={activeSlotIndex}
+          cellSlots={cellSlots}
+          onApplyDistribution={setCellSlots}
+          adConfig={effectiveAdConfig}
+          onOpenAdSettings={() => setIsAdSettingsOpen(true)}
+        />
+
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          <PhotoCanvasPreview
+            loadedPhotos={loadedPhotos}
+            layout={currentLayout}
+            cellSlots={cellSlots}
+            settings={settings}
+            activeSlotIndex={activeSlotIndex}
+            onSelectSlot={setActiveSlotIndex}
+            onAssignPhotoToSlot={handleAssignPhotoToSlot}
+            onFileDroppedOnSlot={(idx, file) =>
+              void handleFileDroppedOnSlot(idx, file)
+            }
+            onUpdateSlotTransform={handleUpdateSlotTransform}
+            onRotateSelectedSlot={handleRotateSelectedSlot}
+            onRotateAllPhotos={handleRotateAllPhotos}
+          />
+          <AdSlot
+            placement="bottom"
+            config={effectiveAdConfig}
+            onOpenSettings={() => setIsAdSettingsOpen(true)}
+          />
+        </div>
+      </div>
+
+      {/* Modals */}
+      <CSharpModal
+        isOpen={isCSharpOpen}
+        onClose={() => setIsCSharpOpen(false)}
+      />
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      <AboutModal isOpen={isAboutOpen} onClose={() => setIsAboutOpen(false)} />
+      <AdSettingsModal
+        isOpen={isAdSettingsOpen}
+        config={adConfig}
+        onSave={handleSaveAdConfig}
+        onClose={() => setIsAdSettingsOpen(false)}
+      />
+      <SubscriptionModal
+        isOpen={isSubscriptionOpen}
+        onClose={() => setIsSubscriptionOpen(false)}
+        onOpenAdmin={() => {
+          setIsSubscriptionOpen(false);
+          navigate('admin');
+        }}
+      />
+      <PrintAdCountdownModal
+        isOpen={isPrintCountdownOpen}
+        waitSeconds={5}
+        adConfig={effectiveAdConfig}
+        onProceedPrint={executePrintNow}
+        onCancel={() => setIsPrintCountdownOpen(false)}
+        onOpenSubscription={() => setIsSubscriptionOpen(true)}
+        onOpenAdSettings={() => setIsAdSettingsOpen(true)}
       />
     </div>
   );

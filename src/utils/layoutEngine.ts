@@ -11,129 +11,136 @@ export const LAYOUTS: LayoutConfig[] = [
     id: '1-photo',
     name: '1 Photo',
     hindiLabel: '1 फोटो (पूरा 4×6 पेज)',
-    description: '1 full sheet photo (4×6 inch / 10×15 cm)',
+    description: '1 full sheet photo (4×6 inch / 10×15 cm) — minimal uniform edge margin',
     photoCount: 1,
     cells: [
       {
-        x: 30,
-        y: 30,
-        width: 1140,
-        height: 1740,
+        x: 16,
+        y: 16,
+        width: 1168,
+        height: 1768,
         label: 'Photo 1 (Full 4×6)',
-        physicalMm: { width: 96.5, height: 147.3 },
+        physicalMm: { width: 98.9, height: 149.7 },
       },
     ],
   },
   {
     id: 'wallet-2',
     name: 'Wallet (2)',
-    hindiLabel: 'वॉलेट - 2 फोटो (1 शीट पर 2 वॉलेट)',
-    description: '2 Wallet photos on ONE 4×6 sheet (Epson Easy Photo Print Style)',
+    hindiLabel: 'वॉलेट - 2 फोटो (1 शीट पर 2 बराबर फोटो)',
+    description: '2 exact equal-size Wallet photos on 4×6 sheet (small uniform gap)',
     photoCount: 2,
     cells: [
       {
-        x: 50,
-        y: 50,
-        width: 1100,
-        height: 825,
+        x: 16,
+        y: 16,
+        width: 1168,
+        height: 876,
         label: 'Wallet 1 (Top)',
-        physicalMm: { width: 93.1, height: 69.8 },
+        physicalMm: { width: 98.9, height: 74.2 },
       },
       {
-        x: 50,
-        y: 925,
-        width: 1100,
-        height: 825,
+        x: 16,
+        y: 908,
+        width: 1168,
+        height: 876,
         label: 'Wallet 2 (Bottom)',
-        physicalMm: { width: 93.1, height: 69.8 },
+        physicalMm: { width: 98.9, height: 74.2 },
       },
     ],
   },
   {
     id: '2-photo',
     name: '2 Photo',
-    hindiLabel: '2 फोटो (1 शीट पर 2 फोटो)',
-    description: '2 horizontal photo cards on 4×6 sheet',
+    hindiLabel: '2 फोटो (1 शीट पर 2 बराबर फोटो)',
+    description: '2 exact equal-size horizontal photos on 4×6 sheet (small uniform gap)',
     photoCount: 2,
     cells: [
       {
-        x: 60,
-        y: 60,
-        width: 1080,
-        height: 810,
-        label: 'Photo 1',
-        physicalMm: { width: 91.4, height: 68.6 },
+        x: 16,
+        y: 16,
+        width: 1168,
+        height: 876,
+        label: 'Photo 1 (Top)',
+        physicalMm: { width: 98.9, height: 74.2 },
       },
       {
-        x: 60,
-        y: 930,
-        width: 1080,
-        height: 810,
-        label: 'Photo 2',
-        physicalMm: { width: 91.4, height: 68.6 },
+        x: 16,
+        y: 908,
+        width: 1168,
+        height: 876,
+        label: 'Photo 2 (Bottom)',
+        physicalMm: { width: 98.9, height: 74.2 },
       },
     ],
   },
   {
     id: '4-photo',
     name: '4 Photo',
-    hindiLabel: '4 फोटो (2×2 ग्रिड)',
-    description: '4 photos in 2×2 grid layout on 4×6 sheet',
+    hindiLabel: '4 फोटो (2×2 बराबर ग्रिड)',
+    description: '4 exact equal-size photos in 2×2 grid (small uniform gap)',
     photoCount: 4,
     cells: [
-      { x: 40, y: 40, width: 540, height: 840, label: 'Photo 1 (Top Left)' },
-      { x: 620, y: 40, width: 540, height: 840, label: 'Photo 2 (Top Right)' },
-      { x: 40, y: 920, width: 540, height: 840, label: 'Photo 3 (Bottom Left)' },
-      { x: 620, y: 920, width: 540, height: 840, label: 'Photo 4 (Bottom Right)' },
+      { x: 16, y: 16, width: 576, height: 876, label: 'Photo 1 (Top Left)', physicalMm: { width: 48.8, height: 74.2 } },
+      { x: 608, y: 16, width: 576, height: 876, label: 'Photo 2 (Top Right)', physicalMm: { width: 48.8, height: 74.2 } },
+      { x: 16, y: 908, width: 576, height: 876, label: 'Photo 3 (Bottom Left)', physicalMm: { width: 48.8, height: 74.2 } },
+      { x: 608, y: 908, width: 576, height: 876, label: 'Photo 4 (Bottom Right)', physicalMm: { width: 48.8, height: 74.2 } },
     ],
   },
   {
     id: '8-photo',
     name: '8 Photo',
-    hindiLabel: '8 फोटो (2×4 ग्रिड)',
-    description: '8 photos in 2×4 grid layout on 4×6 sheet',
+    hindiLabel: '8 फोटो (2×4 बराबर ग्रिड)',
+    description: '8 exact equal-size photos in 2×4 grid (small uniform 16px gap)',
     photoCount: 8,
-    cells: [
-      // Row 1
-      { x: 40, y: 40, width: 545, height: 407, label: 'Photo 1' },
-      { x: 615, y: 40, width: 545, height: 407, label: 'Photo 2' },
-      // Row 2
-      { x: 40, y: 477, width: 545, height: 407, label: 'Photo 3' },
-      { x: 615, y: 477, width: 545, height: 407, label: 'Photo 4' },
-      // Row 3
-      { x: 40, y: 914, width: 545, height: 407, label: 'Photo 5' },
-      { x: 615, y: 914, width: 545, height: 407, label: 'Photo 6' },
-      // Row 4
-      { x: 40, y: 1351, width: 545, height: 407, label: 'Photo 7' },
-      { x: 615, y: 1351, width: 545, height: 407, label: 'Photo 8' },
-    ],
-  },
-  {
-    id: '16-photo',
-    name: '16 Photo',
-    hindiLabel: '16 फोटो (4×4 मिनी थंबनेल)',
-    description: '16 mini sticker/token photos in 4×4 grid',
-    photoCount: 16,
     cells: (() => {
       const cells: PhotoCell[] = [];
-      const cols = 4;
+      const cols = 2;
       const rows = 4;
-      const marginX = 40;
-      const marginY = 40;
-      const gapX = 20;
-      const gapY = 25;
-      const cellW = Math.floor((1200 - 2 * marginX - (cols - 1) * gapX) / cols); // ~265
-      const cellH = Math.floor((1800 - 2 * marginY - (rows - 1) * gapY) / rows); // ~411
+      const gap = 16;
+      const cellW = (CANVAS_WIDTH - (cols + 1) * gap) / cols; // 576 exact
+      const cellH = (CANVAS_HEIGHT - (rows + 1) * gap) / rows; // 430 exact
 
       let idx = 1;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           cells.push({
-            x: marginX + c * (cellW + gapX),
-            y: marginY + r * (cellH + gapY),
+            x: gap + c * (cellW + gap),
+            y: gap + r * (cellH + gap),
+            width: cellW,
+            height: cellH,
+            label: `Photo ${idx++}`,
+            physicalMm: { width: 48.8, height: 36.4 },
+          });
+        }
+      }
+      return cells;
+    })(),
+  },
+  {
+    id: '16-photo',
+    name: '16 Photo',
+    hindiLabel: '16 फोटो (4×4 बराबर मिनी ग्रिड)',
+    description: '16 exact equal-size mini photos in 4×4 grid (small uniform 16px gap)',
+    photoCount: 16,
+    cells: (() => {
+      const cells: PhotoCell[] = [];
+      const cols = 4;
+      const rows = 4;
+      const gap = 16;
+      const cellW = (CANVAS_WIDTH - (cols + 1) * gap) / cols; // 280 exact
+      const cellH = (CANVAS_HEIGHT - (rows + 1) * gap) / rows; // 430 exact
+
+      let idx = 1;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          cells.push({
+            x: gap + c * (cellW + gap),
+            y: gap + r * (cellH + gap),
             width: cellW,
             height: cellH,
             label: `P${idx++}`,
+            physicalMm: { width: 23.7, height: 36.4 },
           });
         }
       }
@@ -144,36 +151,36 @@ export const LAYOUTS: LayoutConfig[] = [
     id: 'id-35x45-6',
     name: '35 × 45 mm ID (6)',
     hindiLabel: '35×45 mm पासपोर्ट/आईडी (6 फोटो)',
-    description: 'Standard 35×45 mm ID / Passport size (6 photos on 4×6 sheet)',
+    description: 'Exact 35×45 mm ID / Passport size (6 centered photos, small 24px gap)',
     photoCount: 6,
     isIdPhoto: true,
     cells: [
-      // 35mm x 45mm at 300 DPI = 413.38 x 531.5 px -> 413 x 531
-      { x: 110, y: 51, width: 413, height: 531, label: 'ID 1', physicalMm: { width: 35, height: 45 } },
-      { x: 677, y: 51, width: 413, height: 531, label: 'ID 2', physicalMm: { width: 35, height: 45 } },
-      { x: 110, y: 634, width: 413, height: 531, label: 'ID 3', physicalMm: { width: 35, height: 45 } },
-      { x: 677, y: 634, width: 413, height: 531, label: 'ID 4', physicalMm: { width: 35, height: 45 } },
-      { x: 110, y: 1217, width: 413, height: 531, label: 'ID 5', physicalMm: { width: 35, height: 45 } },
-      { x: 677, y: 1217, width: 413, height: 531, label: 'ID 6', physicalMm: { width: 35, height: 45 } },
+      // 35mm x 45mm at 300 DPI = 413 x 531 px; symmetric margins & tight 24px gap
+      { x: 175, y: 80, width: 413, height: 531, label: 'ID 1', physicalMm: { width: 35, height: 45 } },
+      { x: 612, y: 80, width: 413, height: 531, label: 'ID 2', physicalMm: { width: 35, height: 45 } },
+      { x: 175, y: 635, width: 413, height: 531, label: 'ID 3', physicalMm: { width: 35, height: 45 } },
+      { x: 612, y: 635, width: 413, height: 531, label: 'ID 4', physicalMm: { width: 35, height: 45 } },
+      { x: 175, y: 1190, width: 413, height: 531, label: 'ID 5', physicalMm: { width: 35, height: 45 } },
+      { x: 612, y: 1190, width: 413, height: 531, label: 'ID 6', physicalMm: { width: 35, height: 45 } },
     ],
   },
   {
     id: 'id-25x36-8',
     name: '25 × 36 mm ID (8)',
     hindiLabel: '25×36 mm स्टैंप/आईडी (8 फोटो)',
-    description: 'Stamp / Small ID 25×36 mm size (8 photos on 4×6 sheet)',
+    description: 'Exact 25×36 mm Stamp / Small ID (8 centered photos, small 16px/24px gap)',
     photoCount: 8,
     isIdPhoto: true,
     cells: [
-      // 25mm x 36mm at 300 DPI = 295.27 x 425.19 px -> 295 x 425
-      { x: 215, y: 30, width: 295, height: 425, label: 'Stamp 1', physicalMm: { width: 25, height: 36 } },
-      { x: 690, y: 30, width: 295, height: 425, label: 'Stamp 2', physicalMm: { width: 25, height: 36 } },
-      { x: 215, y: 470, width: 295, height: 425, label: 'Stamp 3', physicalMm: { width: 25, height: 36 } },
-      { x: 690, y: 470, width: 295, height: 425, label: 'Stamp 4', physicalMm: { width: 25, height: 36 } },
-      { x: 215, y: 910, width: 295, height: 425, label: 'Stamp 5', physicalMm: { width: 25, height: 36 } },
-      { x: 690, y: 910, width: 295, height: 425, label: 'Stamp 6', physicalMm: { width: 25, height: 36 } },
-      { x: 215, y: 1350, width: 295, height: 425, label: 'Stamp 7', physicalMm: { width: 25, height: 36 } },
-      { x: 690, y: 1350, width: 295, height: 425, label: 'Stamp 8', physicalMm: { width: 25, height: 36 } },
+      // 25mm x 36mm at 300 DPI = 295 x 425 px; symmetric top/bottom 26px & left/right 293px
+      { x: 293, y: 26, width: 295, height: 425, label: 'Stamp 1', physicalMm: { width: 25, height: 36 } },
+      { x: 612, y: 26, width: 295, height: 425, label: 'Stamp 2', physicalMm: { width: 25, height: 36 } },
+      { x: 293, y: 467, width: 295, height: 425, label: 'Stamp 3', physicalMm: { width: 25, height: 36 } },
+      { x: 612, y: 467, width: 295, height: 425, label: 'Stamp 4', physicalMm: { width: 25, height: 36 } },
+      { x: 293, y: 908, width: 295, height: 425, label: 'Stamp 5', physicalMm: { width: 25, height: 36 } },
+      { x: 612, y: 908, width: 295, height: 425, label: 'Stamp 6', physicalMm: { width: 25, height: 36 } },
+      { x: 293, y: 1349, width: 295, height: 425, label: 'Stamp 7', physicalMm: { width: 25, height: 36 } },
+      { x: 612, y: 1349, width: 295, height: 425, label: 'Stamp 8', physicalMm: { width: 25, height: 36 } },
     ],
   },
 ];
@@ -195,14 +202,18 @@ export function resolveCellImageAndTransform(
 
     const currentTransform = slot ? slot.transform : (Array.isArray(transformSource) ? defaultTransform : transformSource);
 
-    if (slot && slot.photoId) {
-      const found = photos.find((p) => p.id === slot.photoId);
-      if (found) {
-        return { image: found.image, transform: currentTransform, photoName: found.name };
+    if (slot) {
+      if (slot.photoId) {
+        const found = photos.find((p) => p.id === slot.photoId);
+        if (found) {
+          return { image: found.image, transform: currentTransform, photoName: found.name };
+        }
       }
+      // Respect explicitly empty slots (e.g. user reset copies to 0)
+      return { image: null, transform: currentTransform };
     }
 
-    // Default distribution: pick corresponding photo from list or first photo
+    // Fallback distribution only when slot array isn't populated yet
     if (photos.length > 0) {
       const defaultPhoto = photos[cellIndex % photos.length] || photos[0];
       return { image: defaultPhoto.image, transform: currentTransform, photoName: defaultPhoto.name };
@@ -362,8 +373,8 @@ function drawCutGuides(ctx: CanvasRenderingContext2D, layout: LayoutConfig) {
   for (const cell of layout.cells) {
     const { x, y, width, height } = cell;
 
-    // Corner cutting ticks (30px length)
-    const tickLen = 30;
+    // Short corner cutting ticks (10px) so marks stay cleanly inside 16px gaps
+    const tickLen = 10;
 
     // Top-Left corner
     ctx.beginPath();

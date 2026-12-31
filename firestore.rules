@@ -1,0 +1,356 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'thakorvijay51098@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string
+        && val.size() >= 3
+        && val.size() <= 254
+        && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidUrlOrEmpty(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.matches('^https?://.*'));
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL',
+          'subscriptionStatus', 'planId', 'planName',
+          'expiresAt', 'licenseKey', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL',
+          'subscriptionStatus', 'planId', 'planName',
+          'expiresAt', 'licenseKey', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidString(data.displayName, 1, 100)
+        && isValidEmail(data.email)
+        && isValidUrlOrEmpty(data.photoURL, 500)
+        && data.subscriptionStatus in ['free', 'active', 'expired', 'suspended']
+        && isValidString(data.planId, 1, 64)
+        && data.planId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidString(data.planName, 1, 80)
+        && (data.expiresAt == null || data.expiresAt is timestamp)
+        && isValidOptionalString(data.licenseKey, 40)
+        && isValidOptionalString(data.notes, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlan(data, planId) {
+      return data.keys().hasAll([
+          'id', 'name', 'priceInr', 'durationDays',
+          'maxDailyPrints', 'adsFree', 'active',
+          'features', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'priceInr', 'durationDays',
+          'maxDailyPrints', 'adsFree', 'active',
+          'features', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == planId
+        && isValidString(data.name, 1, 80)
+        && data.priceInr is number
+        && data.priceInr >= 0
+        && data.priceInr <= 1000000
+        && data.durationDays is number
+        && data.durationDays >= 0
+        && data.durationDays <= 36500
+        && data.maxDailyPrints is number
+        && data.maxDailyPrints >= 0
+        && data.maxDailyPrints <= 100000
+        && data.adsFree is bool
+        && data.active is bool
+        && data.features is list
+        && data.features.size() <= 10
+        && (data.features.size() == 0 || (data.features[0] is string && data.features[0].size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionRequest(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'userName',
+          'planId', 'planName', 'amountInr',
+          'paymentRef', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName',
+          'planId', 'planName', 'amountInr',
+          'paymentRef', 'verificationCode', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == requestId
+        && isValidId(data.userId)
+        && isValidEmail(data.userEmail)
+        && isValidString(data.userName, 1, 100)
+        && isValidString(data.planId, 1, 64)
+        && data.planId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidString(data.planName, 1, 80)
+        && data.amountInr is number
+        && data.amountInr >= 0
+        && data.amountInr <= 1000000
+        && isValidString(data.paymentRef, 3, 120)
+        && (!('verificationCode' in data) || (data.verificationCode is string && (data.verificationCode == '' || data.verificationCode.matches('^P4X6-[A-Z0-9]{6}$'))))
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidOptionalString(data.adminNote, 300)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+          'upiId', 'upiPayeeName', 'supportWhatsApp',
+          'announcement', 'adsEnabled',
+          'adsensePublisherId', 'adsenseBottomSlotId',
+          'adsenseSidebarSlotId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'upiId', 'upiPayeeName', 'supportWhatsApp',
+          'announcement', 'adsEnabled',
+          'adsensePublisherId', 'adsenseBottomSlotId',
+          'adsenseSidebarSlotId',
+          'adsterraScriptHost', 'adsterraBottomKey', 'adsterraSidebarKey',
+          'adsterraBottomWidth', 'adsterraBottomHeight',
+          'adsterraSidebarWidth', 'adsterraSidebarHeight',
+          'updatedAt'
+        ])
+        && isValidOptionalString(data.upiId, 120)
+        && isValidOptionalString(data.upiPayeeName, 100)
+        && isValidOptionalString(data.supportWhatsApp, 30)
+        && isValidOptionalString(data.announcement, 300)
+        && data.adsEnabled is bool
+        && isValidOptionalString(data.adsensePublisherId, 40)
+        && isValidOptionalString(data.adsenseBottomSlotId, 40)
+        && isValidOptionalString(data.adsenseSidebarSlotId, 40)
+        && (!('adsterraScriptHost' in data) || (data.adsterraScriptHost is string && (data.adsterraScriptHost == '' || data.adsterraScriptHost.matches('^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(/[a-zA-Z0-9_-]+)*$')) && data.adsterraScriptHost.size() <= 100))
+        && (!('adsterraBottomKey' in data) || (data.adsterraBottomKey is string && (data.adsterraBottomKey == '' || data.adsterraBottomKey.matches('^[a-fA-F0-9]{16,64}$'))))
+        && (!('adsterraSidebarKey' in data) || (data.adsterraSidebarKey is string && (data.adsterraSidebarKey == '' || data.adsterraSidebarKey.matches('^[a-fA-F0-9]{16,64}$'))))
+        && (!('adsterraBottomWidth' in data) || (data.adsterraBottomWidth is int && data.adsterraBottomWidth >= 50 && data.adsterraBottomWidth <= 1200))
+        && (!('adsterraBottomHeight' in data) || (data.adsterraBottomHeight is int && data.adsterraBottomHeight >= 50 && data.adsterraBottomHeight <= 1200))
+        && (!('adsterraSidebarWidth' in data) || (data.adsterraSidebarWidth is int && data.adsterraSidebarWidth >= 50 && data.adsterraSidebarWidth <= 1200))
+        && (!('adsterraSidebarHeight' in data) || (data.adsterraSidebarHeight is int && data.adsterraSidebarHeight >= 50 && data.adsterraSidebarHeight <= 1200))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlanReference(planId, planName, amountInr) {
+      let planDoc = get(/databases/$(database)/documents/plans/$(planId)).data;
+      return planDoc.active == true
+        && planDoc.priceInr == amountInr
+        && planDoc.name == planName;
+    }
+
+    // ---------- /admins/{uid} ----------
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming(), uid)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ---------- /users/{uid} (PII Isolated to Owner or Admin) ----------
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      // New user signup MUST start on free plan with no license key
+      allow create: if isVerified()
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && request.auth.uid == uid
+        && incoming().email == request.auth.token.email
+        && incoming().subscriptionStatus == 'free'
+        && incoming().planId == 'free'
+        && incoming().planName == 'Free'
+        && incoming().expiresAt == null
+        && incoming().licenseKey == ''
+        && incoming().notes == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update: Admin manages subscription fields; owner manages display profile only
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'subscriptionStatus', 'planId', 'planName', 'expiresAt',
+            'licenseKey', 'notes', 'updatedAt'
+          ]))
+          || (isOwner(uid) && isVerified() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ---------- /plans/{planId} ----------
+    match /plans/{planId} {
+      allow get: if isValidId(planId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(planId)
+        && isValidPlan(incoming(), planId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(planId)
+        && isValidPlan(incoming(), planId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'priceInr', 'durationDays', 'maxDailyPrints',
+          'adsFree', 'active', 'features', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // ---------- /subscriptionRequests/{requestId} ----------
+    match /subscriptionRequests/{requestId} {
+      allow get: if isSignedIn()
+        && isValidId(requestId)
+        && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (isAdmin() || existing().userId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidSubscriptionRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/plans/$(incoming().planId))
+        && isValidPlanReference(incoming().planId, incoming().planName, incoming().amountInr);
+
+      // Only Admin can approve/reject subscription requests
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidSubscriptionRequest(incoming(), requestId)
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // ---------- /appConfig/{configId} ----------
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'public';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'public'
+        && isValidAppConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'public'
+        && isValidAppConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'upiId', 'upiPayeeName', 'supportWhatsApp',
+          'announcement', 'adsEnabled',
+          'adsensePublisherId', 'adsenseBottomSlotId',
+          'adsenseSidebarSlotId',
+          'adsterraScriptHost', 'adsterraBottomKey', 'adsterraSidebarKey',
+          'adsterraBottomWidth', 'adsterraBottomHeight',
+          'adsterraSidebarWidth', 'adsterraSidebarHeight',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(configId) && configId == 'public';
+    }
+  }
+}

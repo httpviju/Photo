@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo 4x6 Print — Internet Required</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 460px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 24px;
+        padding: 32px 28px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
+      }
+      .icon {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 18px;
+        border-radius: 18px;
+        background: #fef3c7;
+        border: 1px solid #fde68a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 800;
+        color: #0f172a;
+      }
+      p {
+        margin: 0 0 14px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #475569;
+      }
+      .note {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e3a8a;
+        border-radius: 14px;
+        padding: 12px 14px;
+        font-size: 12px;
+        line-height: 1.5;
+        margin: 18px 0 22px;
+        text-align: left;
+      }
+      button {
+        width: 100%;
+        border: 0;
+        border-radius: 14px;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 13px 18px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      button:hover {
+        background: #1d4ed8;
+      }
+      .sub {
+        margin-top: 14px;
+        font-size: 11px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="icon">📡</div>
+      <h1>Internet Connection Required</h1>
+      <p>
+        Free version sirf <strong>internet connect</strong> hone par kaam karta hai.
+        Kripya apna Wi-Fi / Hotspot on karein aur neeche <strong>Retry</strong> dabayein.
+      </p>
+      <div class="note">
+        <strong>Offline Use Sirf Pro Subscription Par:</strong><br />
+        Internet connect karke <strong>₹2 / 15 Days Pro Pass</strong> activate karein —
+        uske baad aap bina internet ke bhi 4×6 print kar sakte hain (ad-free).
+      </div>
+      <button type="button" onclick="retryNow()">Retry Connection</button>
+      <div class="sub">Photo 4×6 Print Studio</div>
+    </div>
+    <script>
+      function retryNow() {
+        if (window.electronAPI && window.electronAPI.retryOnline) {
+          window.electronAPI.retryOnline();
+        } else {
+          window.location.reload();
+        }
+      }
+      window.addEventListener('online', retryNow);
+    </script>
+  </body>
+</html>

@@ -16,6 +16,9 @@ import {
   Sparkles,
   ArrowRightLeft,
   Plus,
+  Megaphone,
+  Crown,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface WinMenuBarProps {
@@ -36,6 +39,9 @@ interface WinMenuBarProps {
   onOpenCSharp: () => void;
   onOpenHelp: () => void;
   onOpenAbout: () => void;
+  onOpenAdSettings: () => void;
+  onOpenSubscription?: () => void;
+  onOpenAdmin?: () => void;
 }
 
 export const WinMenuBar: React.FC<WinMenuBarProps> = ({
@@ -56,6 +62,9 @@ export const WinMenuBar: React.FC<WinMenuBarProps> = ({
   onOpenCSharp,
   onOpenHelp,
   onOpenAbout,
+  onOpenAdSettings,
+  onOpenSubscription,
+  onOpenAdmin,
 }) => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -77,7 +86,7 @@ export const WinMenuBar: React.FC<WinMenuBarProps> = ({
   return (
     <div
       ref={menuRef}
-      className="bg-slate-50/80 backdrop-blur-xs border-b border-slate-200/70 px-4 py-1 flex items-center justify-between text-xs text-slate-700 select-none relative z-40"
+      className="bg-slate-50/80 backdrop-blur-xs border-b border-slate-200/70 px-4 py-1 flex items-center justify-between text-xs text-slate-700 select-none relative z-40 print:hidden"
     >
       <div className="flex items-center gap-1">
         {/* FILE MENU */}
@@ -337,12 +346,68 @@ export const WinMenuBar: React.FC<WinMenuBarProps> = ({
                 <Square className="w-3.5 h-3.5 text-slate-500" />
                 <span>Draw Photo Border</span>
               </button>
+
+              <div className="border-t border-slate-100 my-1" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenAdSettings();
+                  setOpenMenu(null);
+                }}
+                className="w-full text-left px-3 py-1.5 hover:bg-blue-50 text-slate-800 hover:text-blue-700 font-medium flex items-center gap-2 cursor-pointer"
+              >
+                <Megaphone className="w-3.5 h-3.5 text-blue-600" />
+                <span>Ad Settings (AdSense / Banner)...</span>
+              </button>
+
+              {(onOpenSubscription || onOpenAdmin) && (
+                <div className="border-t border-slate-100 my-1" />
+              )}
+
+              {onOpenSubscription && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenSubscription();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 hover:bg-amber-50 text-amber-900 font-medium flex items-center gap-2 cursor-pointer"
+                >
+                  <Crown className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Account / Pro Subscription...</span>
+                </button>
+              )}
+
+              {onOpenAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenAdmin();
+                    setOpenMenu(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 hover:bg-indigo-50 text-indigo-900 font-medium flex items-center gap-2 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Admin Panel (/admin)</span>
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
 
       <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={onOpenAdSettings}
+          title="Configure Google AdSense or Custom Sponsor Ads"
+          className="px-2.5 py-1 rounded-lg font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/70 flex items-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <Megaphone className="w-3.5 h-3.5 text-blue-600" />
+          <span>Ad Settings</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenHelp}

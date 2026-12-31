@@ -1,0 +1,78 @@
+name: Build & Release Photo4x6Print.exe (Original Form1 + Ads)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (default: latest)'
+        required: false
+        default: 'latest'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 .EXE (~2-3 MB)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish single-file Photo4x6Print.exe
+        run: >
+          dotnet publish webview2-lite/Photo4x6Print.csproj
+          -c Release
+          -r win-x64
+          --self-contained false
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o release-out
+
+      - name: Generate SHA-256 Integrity File
+        shell: pwsh
+        run: |
+          $exe = "release-out/Photo4x6Print.exe"
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Photo4x6Print.exe" | Set-Content -Path "release-out/Photo4x6Print.exe.sha256" -NoNewline
+          Write-Host "SHA256: $hash"
+          Get-Item $exe | Select-Object Name, Length
+
+      - name: Upload Actions Artifact (Direct Download)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Photo4x6Print-Windows-EXE
+          path: |
+            release-out/Photo4x6Print.exe
+            release-out/Photo4x6Print.exe.sha256
+
+      - name: Publish to GitHub Releases (Public Direct Download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag_name || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || 'latest' }}
+          name: "Photo 4x6 Print (Original WinForms + Ads Only)"
+          body: |
+            ### Photo 4x6 Print — Direct Windows `.EXE` (~2–3 MB)
+
+            - **Direct download:** Click **`Photo4x6Print.exe`** below and run immediately on Windows 10/11!
+            - **100% Original `Form1` Frontend** (Auto BG, Cut Lines, Border, Rotate, 300 DPI Print & Save JPG unchanged).
+            - **Ads-Only Addon:** Bottom `728×90` & Right `300×250` Adsterra banners (auto-refresh every 22 min, never printed) + 5-second pre-print sponsored countdown for Free users.
+            - **Pro Subscription:** Ad-free, 0s instant print, and Offline Pro mode.
+            - **Anti-Tamper Integrity Guard:** Automatically closes if modified, debugged, or if ad/author panels or subscription pass files are altered.
+          draft: false
+          prerelease: false
+          make_latest: "true"
+          files: |
+            release-out/Photo4x6Print.exe
+            release-out/Photo4x6Print.exe.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

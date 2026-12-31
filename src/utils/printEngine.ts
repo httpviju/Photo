@@ -29,13 +29,14 @@ export function triggerPrint(
   const iframe = document.createElement('iframe');
   iframe.id = 'photo-print-iframe';
   iframe.style.position = 'fixed';
-  iframe.style.top = '-10000px';
-  iframe.style.left = '-10000px';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
   iframe.style.width = '4in';
   iframe.style.height = '6in';
   iframe.style.border = 'none';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
   iframe.style.zIndex = '-9999';
-  iframe.style.visibility = 'hidden';
   document.body.appendChild(iframe);
 
   const doc = iframe.contentWindow?.document;
@@ -116,8 +117,6 @@ export function triggerPrint(
             max-height: 6in;
             object-fit: fill;
             display: block;
-            image-rendering: -webkit-optimize-contrast;
-            image-rendering: crisp-edges;
           }
           @media print {
             @page {
@@ -159,8 +158,11 @@ export function triggerPrint(
   doc.write(html);
   doc.close();
 
-  // Wait for images inside iframe to fully render before triggering print
+  // Wait for images inside iframe to fully render before triggering print (guarded once)
+  let printed = false;
   const triggerPrintJob = () => {
+    if (printed) return;
+    printed = true;
     try {
       iframe.contentWindow?.addEventListener('afterprint', () => {
         setTimeout(() => {
@@ -169,38 +171,41 @@ export function triggerPrint(
           } catch {
             // ignore
           }
-        }, 100);
+        }, 150);
       });
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
     } catch {
-      // fallback
       window.print();
     }
   };
 
-  // Check if images are already loaded or add load listener
+  // Check if images are already loaded or add load/error listeners with safety timeout
   const images = doc.getElementsByTagName('img');
-  let loadedCount = 0;
+  let settledCount = 0;
   const totalImgs = images.length;
 
   if (totalImgs === 0) {
-    setTimeout(triggerPrintJob, 300);
+    setTimeout(triggerPrintJob, 250);
   } else {
+    const onSettle = () => {
+      settledCount++;
+      if (settledCount >= totalImgs) {
+        setTimeout(triggerPrintJob, 150);
+      }
+    };
     for (let i = 0; i < totalImgs; i++) {
       if (images[i].complete) {
-        loadedCount++;
+        settledCount++;
       } else {
-        images[i].onload = () => {
-          loadedCount++;
-          if (loadedCount >= totalImgs) {
-            setTimeout(triggerPrintJob, 200);
-          }
-        };
+        images[i].onload = onSettle;
+        images[i].onerror = onSettle;
       }
     }
-    if (loadedCount >= totalImgs) {
-      setTimeout(triggerPrintJob, 250);
+    if (settledCount >= totalImgs) {
+      setTimeout(triggerPrintJob, 200);
+    } else {
+      setTimeout(triggerPrintJob, 2500);
     }
   }
 }
@@ -234,7 +239,7 @@ export function savePhotoAsJpg(
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
     'image/jpeg',
     0.95

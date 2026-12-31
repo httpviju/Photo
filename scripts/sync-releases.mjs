@@ -11,9 +11,9 @@ fs.mkdirSync(releaseDir, { recursive: true });
 fs.mkdirSync(distDir, { recursive: true });
 
 const artifacts = [
-  'Vijay-Portfolio-Setup.exe',
-  'Vijay-Portfolio-Portable.exe',
-  'Vijay-Portfolio-Setup.exe.blockmap',
+  'Photo-4x6-Print-Setup.exe',
+  'Photo-4x6-Print-Portable.exe',
+  'Photo-4x6-Print-Setup.exe.blockmap',
   'latest.yml',
 ];
 

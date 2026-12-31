@@ -1,25 +1,23 @@
 {
-  "name": "vijay-portfolio",
-  "productName": "Vijay Portfolio",
-  "description": "Vijay Portfolio — Standalone Windows Desktop Application & Engineering Showcase",
-  "author": "Vijay <thakorvijay51098@gmail.com>",
+  "name": "photo-4x6-print",
+  "productName": "Photo 4x6 Print",
+  "description": "Lightweight 4x6 (10x15cm) photo layout and print software with Windows 7 .NET 4.8 compatibility, wallet prints, ID formats, and 300 DPI high resolution processing.",
+  "author": "@unfiltered.vijudo",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.4.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "node scripts/generate-icon.mjs && vite build && node scripts/sync-releases.mjs",
+    "build": "vite build",
     "preview": "vite preview",
-    "electron:dev": "node scripts/generate-icon.mjs && concurrently -k \"vite --port=3000\" \"wait-on tcp:3000 && cross-env ELECTRON_START_URL=http://localhost:3000 electron .\"",
-    "dist": "node scripts/build-dist.mjs",
-    "clean": "rm -rf dist release server.js",
+    "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },
   "build": {
-    "appId": "com.vijay.portfolio",
-    "productName": "Vijay Portfolio",
-    "copyright": "Copyright © 2025 Vijay",
+    "appId": "com.photo4x6print.app",
+    "productName": "Photo 4x6 Print",
+    "copyright": "Copyright © 2025 Photo 4x6 Print",
     "asar": true,
     "compression": "store",
     "directories": {
@@ -29,6 +27,7 @@
     "files": [
       "dist/index.html",
       "dist/assets/**/*",
+      "dist/ads/**/*",
       "dist/icon.svg",
       "electron/**/*",
       "build/icon.ico",
@@ -38,6 +37,7 @@
       "!dist/*.nsis.7z",
       "!dist/*.yml",
       "!dist/*.blockmap",
+      "!dist/*.zip",
       "!dist/releases/**/*",
       "!dist/win-unpacked/**/*"
     ],
@@ -60,26 +60,31 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Vijay Portfolio",
+      "shortcutName": "Photo 4x6 Print",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
-      "artifactName": "Vijay-Portfolio-Setup.${ext}"
+      "artifactName": "Photo-4x6-Print-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "Vijay-Portfolio-Portable.${ext}"
+      "artifactName": "Photo-4x6-Print-Portable.${ext}"
     }
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/jszip": "^3.4.1",
+    "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv": "^17.2.3",
+    "eslint": "^10.17.0",
     "express": "^4.21.2",
+    "firebase": "^13.5.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
+    "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^6.2.3"

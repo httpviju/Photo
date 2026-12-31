@@ -50,24 +50,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
-          name: "Vijay Portfolio v1.0.0 (Windows 10/11 x64)"
+          name: "Photo 4x6 Print v2.4.0 (Windows 10/11 x64)"
           body: |
-            ### 🚀 Vijay Portfolio — Standalone Windows Desktop Release v1.0.0
-            
-            This release contains the verified standalone Windows desktop applications for **Vijay Portfolio**.
-            
-            #### 📦 Included Downloads
-            - **`Vijay-Portfolio-Setup.exe`** (~115 MB): Recommended Windows NSIS Installer. Includes installation wizard, Start Menu shortcut, and Desktop icon.
-            - **`Vijay-Portfolio-Portable.exe`** (~358 MB): Standalone zero-install portable executable for USB drives or quick testing without installation.
-            
-            #### 💻 Requirements
-            - Windows 10 or Windows 11 (64-bit)
-            - No browser or Node.js installation required
+            ### Photo 4x6 Print — Windows Desktop App (with Live Adsterra Ads & Subscriptions)
+
+            - **`Photo-4x6-Print-Setup.exe`**: Windows Installer with Desktop & Start Menu shortcuts.
+            - **`Photo-4x6-Print-Portable.exe`**: Standalone zero-install portable `.exe`.
+
+            Loads `https://heroic-meringue-5c8f93.netlify.app/` over HTTPS so Adsterra banner ads and Firebase Google Sign-In run directly inside the `.exe` (with automatic offline fallback for 4x6 printing).
           draft: false
           prerelease: false
           files: |
-            dist/Vijay-Portfolio-Setup.exe
-            dist/Vijay-Portfolio-Portable.exe
+            dist/Photo-4x6-Print-Setup.exe
+            dist/Photo-4x6-Print-Portable.exe
             dist/latest.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
